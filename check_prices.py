@@ -101,7 +101,16 @@ SOLD_PHRASES = [
     'vehicle is no longer available', 'vehicle unavailable',
     'this vehicle is no longer', 'vehicle not found',
     'listing has ended', 'listing is no longer active', 'this listing has expired',
+    'this one got away',
 ]
+
+# schema.org offer availability values that mean the item can't be bought.
+_SOLD_AVAILABILITY = ('outofstock', 'soldout', 'discontinued')
+
+# A largest-allowed change between runs. A bigger jump is far more likely to be
+# a wrong match (another product's price on the page) than a real price move,
+# so it is flagged for review instead of overwriting the sheet.
+MAX_PRICE_CHANGE = 0.40
 
 # Known bot-protection challenge page titles (lowercase, exact)
 _BLOCK_TITLES = {'just a moment...', 'just a moment', 'attention required!', 'one more step'}
@@ -253,7 +262,17 @@ def _all_texts(page) -> list:
 
 
 def _extract_price_from_page(page) -> Optional[float]:
-    """Five-strategy extraction: subtotal label → JSON-LD → meta tags → rendered text → raw HTML."""
+    """Extraction: page's own product markup → subtotal label → JSON-LD → meta tags → rendered text → raw HTML."""
+
+    # Strategy -1: the main page's own product markup (JSON-LD offer or
+    # product:price meta). Checked before anything else so a mini-cart
+    # "Subtotal $0.00" or a related product can't win over it.
+    try:
+        price, _ = _structured_data(page.content())
+        if price is not None:
+            return price
+    except Exception:
+        pass
 
     # Strategy 0: cart/checkout subtotal label — search rendered text for
     # "subtotal" (or "sub total / sub-total") immediately before a price.
@@ -264,8 +283,8 @@ def _extract_price_from_page(page) -> Optional[float]:
             m = re.search(
                 r'sub[-\s]?total[^$\n]{0,40}\$([\d,]+(?:\.\d{2})?)',
                 text, re.IGNORECASE)
-            if m:
-                return float(m.group(1).replace(',', ''))
+            if m and _to_price(m.group(1)) is not None:
+                return _to_price(m.group(1))
     except Exception:
         pass
 
@@ -322,12 +341,138 @@ def _extract_price_from_page(page) -> Optional[float]:
     return None
 
 
+_LD_RE = r'<script[^>]+type=["\']application/ld\+json["\'][^>]*>(.*?)</script>'
+_VIN_RE = re.compile(r'(?<![A-Za-z0-9])([A-HJ-NPR-Za-hj-npr-z0-9]{17})(?![A-Za-z0-9])')
+
+
+def _ld_items(data):
+    """Every dict in a JSON-LD block, including those nested in @graph."""
+    if isinstance(data, list):
+        for d in data:
+            yield from _ld_items(d)
+    elif isinstance(data, dict):
+        yield data
+        if isinstance(data.get('@graph'), list):
+            yield from _ld_items(data['@graph'])
+
+
+def _to_price(value) -> Optional[float]:
+    try:
+        price = float(str(value).replace(',', '').replace('$', '').strip())
+    except (TypeError, ValueError):
+        return None
+    return price if price > 0 else None
+
+
+def _structured_data(html: str) -> tuple:
+    """(price, availability) from the page's own product markup: JSON-LD offers
+    first, then product:price:amount / itemprop=price meta tags. This is the
+    price the site says belongs to this page, unlike a regex over the whole
+    HTML, which can land on a related product or a "you may also like" tile."""
+    price = availability = None
+    for ld in re.findall(_LD_RE, html, re.DOTALL | re.IGNORECASE):
+        try:
+            data = json.loads(ld)
+        except (json.JSONDecodeError, ValueError):
+            continue
+        for item in _ld_items(data):
+            offers = item.get('offers')
+            for offer in (offers if isinstance(offers, list) else [offers]):
+                if not isinstance(offer, dict):
+                    continue
+                p = _to_price(offer.get('price') or offer.get('lowPrice'))
+                a = str(offer.get('availability') or '').rsplit('/', 1)[-1]
+                if p is not None or a:
+                    return p, (a or None)
+    for tag in re.findall(r'<meta\b[^>]*>', html, re.IGNORECASE):
+        low = tag.lower()
+        if 'product:price:amount' in low or 'itemprop="price"' in low:
+            m = re.search(r'content=["\']([^"\']+)', tag, re.IGNORECASE)
+            p = _to_price(m.group(1)) if m else None
+            if p is not None:
+                price = p
+                break
+    for tag in re.findall(r'<meta\b[^>]*>', html, re.IGNORECASE):
+        low = tag.lower()
+        if 'product:availability' in low or 'itemprop="availability"' in low:
+            m = re.search(r'content=["\']([^"\']+)', tag, re.IGNORECASE)
+            if m:
+                availability = m.group(1).rsplit('/', 1)[-1]
+                break
+    return price, availability
+
+
+def _is_sold_availability(availability: Optional[str]) -> bool:
+    a = (availability or '').lower().replace(' ', '').replace('_', '')
+    return any(s in a for s in _SOLD_AVAILABILITY)
+
+
+def _is_cart_url(url: str) -> bool:
+    """Shopping-cart / checkout links are one browser session's cart, not a
+    product page: they expire and read back as an empty $0 cart."""
+    low = url.lower()
+    return ('uceditor' in low or 'cartidtoken' in low
+            or re.search(r'/(cart|checkout)(/|\?|$)', urlparse(low).path + '/') is not None)
+
+
+def _identity_problem(requested_url: str, final_url: Optional[str], html: str) -> Optional[str]:
+    """Is the loaded page still the listing that was asked for?
+
+    Dealers often redirect a sold car's URL to their inventory page, which is
+    full of other cars' prices. Two checks:
+      - the final URL moved to a shorter path (up to an inventory or listing
+        page) → the listing is gone;
+      - the requested URL names a VIN that the page no longer shows → gone."""
+    if final_url:
+        req = urlparse(requested_url)
+        fin = urlparse(final_url)
+        req_path = req.path.rstrip('/').lower()
+        fin_path = fin.path.rstrip('/').lower()
+        if fin_path != req_path:
+            req_parts = [x for x in req_path.split('/') if x]
+            fin_parts = [x for x in fin_path.split('/') if x]
+            if len(fin_parts) < len(req_parts) or req_path.startswith(fin_path + '/'):
+                return f'SOLD/REMOVED (probably) — redirected to {final_url}'
+    m = _VIN_RE.search(urlparse(requested_url).path)
+    if m and re.search(r'\d', m.group(1)) and re.search(r'[A-Za-z]', m.group(1)):
+        if m.group(1).lower() not in html.lower():
+            return f'SOLD/REMOVED (probably) — page no longer shows VIN {m.group(1).upper()}'
+    return None
+
+
+def _check_html(html: str, engine: str, url: str, final_url: Optional[str] = None) -> Optional[CheckResult]:
+    """Sold/price verdict from a page's HTML, most trustworthy signal first:
+    listing identity → structured availability → structured price → sold
+    phrases → regex fallback. None when the page gives no answer."""
+    gone = _identity_problem(url, final_url, html)
+    if gone:
+        return CheckResult(price=None, sold=gone, debug='', engine=engine)
+    price, availability = _structured_data(html)
+    if _is_sold_availability(availability):
+        return CheckResult(price=None,
+                           sold=f'SOLD/REMOVED — listing marked {availability}',
+                           debug='', engine=engine)
+    if price is not None:
+        return CheckResult(price=price, sold=None, debug='', engine=engine)
+    cleaned = _sold_check_text(html)
+    for phrase in SOLD_PHRASES:
+        if phrase in cleaned:
+            return CheckResult(price=None,
+                               sold=f'SOLD/REMOVED — page says "{phrase}"',
+                               debug='', engine=engine)
+    price = _extract_price_from_html(html)
+    if price is not None:
+        return CheckResult(price=price, sold=None, debug='', engine=engine)
+    return None
+
+
 def _extract_price_from_html(html: str) -> Optional[float]:
     """Same patterns applied to a raw HTML string (for FlareSolverr's static response)."""
     for pat in _PRICE_PATTERNS:
-        m = re.search(pat, html)
-        if m:
-            return float(m.group(1).replace(',', ''))
+        for m in re.finditer(pat, html):
+            price = _to_price(m.group(1))
+            if price is not None:
+                return price
     return None
 
 
@@ -337,6 +482,19 @@ def _check_sold(page, response, url: str) -> Optional[str]:
     # Signal 1: HTTP 404 / 410
     if response and response.status in (404, 410):
         return f'SOLD/REMOVED — page returned {response.status}'
+
+    # Signal 1b: page is no longer this listing (moved up to an inventory page,
+    # or the VIN in the link is gone), or its own markup says out of stock.
+    try:
+        page_html = page.content()
+    except Exception:
+        page_html = ''
+    gone = _identity_problem(url, page.url, page_html)
+    if gone:
+        return gone
+    _, availability = _structured_data(page_html)
+    if _is_sold_availability(availability):
+        return f'SOLD/REMOVED — listing marked {availability}'
 
     # Signal 2: redirect to a non-listing page (homepage, search results, error)
     final_url = page.url
@@ -448,36 +606,11 @@ def _try_curl_cffi(url: str) -> CheckResult:
             if resp.status_code == 403 or title in _BLOCK_TITLES:
                 continue
 
-            # JSON-LD (often present in initial HTML even on JS-heavy sites)
-            for ld in re.findall(
-                    r'<script[^>]+type=["\']application/ld\+json["\'][^>]*>(.*?)</script>',
-                    html, re.DOTALL | re.IGNORECASE):
-                try:
-                    data = json.loads(ld)
-                    for item in (data if isinstance(data, list) else [data]):
-                        if not isinstance(item, dict):
-                            continue
-                        offers = item.get('offers', {})
-                        p = offers.get('price') if isinstance(offers, dict) else None
-                        if p:
-                            return CheckResult(price=float(str(p).replace(',', '')),
-                                               sold=None, debug='', engine='curl-cffi')
-                except (json.JSONDecodeError, ValueError, AttributeError):
-                    continue
-
-            # Sold phrases — checked against trafilatura-cleaned content, not
-            # raw HTML, so boilerplate elsewhere on the page can't trigger this.
-            cleaned = _sold_check_text(html)
-            for phrase in SOLD_PHRASES:
-                if phrase in cleaned:
-                    return CheckResult(price=None,
-                                       sold=f'SOLD/REMOVED — page says "{phrase}"',
-                                       debug='', engine='curl-cffi')
-
-            # Regex scan on raw HTML
-            price = _extract_price_from_html(html)
-            if price is not None:
-                return CheckResult(price=price, sold=None, debug='', engine='curl-cffi')
+            # Identity, availability, structured price, sold phrases, regex —
+            # most trustworthy signal first (see _check_html).
+            verdict = _check_html(html, 'curl-cffi', url, final_url=str(resp.url))
+            if verdict:
+                return verdict
 
             # Page loaded but price needs JS — fall through to browser engines
             return CheckResult(price=None, sold=None,
@@ -644,35 +777,16 @@ async def _nodriver_async(url: str) -> CheckResult:
 
         html = await page.get_content()
 
-        # JSON-LD
-        for ld in re.findall(
-                r'<script[^>]+type=["\']application/ld\+json["\'][^>]*>(.*?)</script>',
-                html, re.DOTALL | re.IGNORECASE):
-            try:
-                data = json.loads(ld)
-                for item in (data if isinstance(data, list) else [data]):
-                    if not isinstance(item, dict):
-                        continue
-                    offers = item.get('offers', {})
-                    p = offers.get('price') if isinstance(offers, dict) else None
-                    if p:
-                        return CheckResult(price=float(str(p).replace(',', '')),
-                                           sold=None, debug='', engine='nodriver')
-            except (json.JSONDecodeError, ValueError, AttributeError):
-                continue
-
-        # Sold phrases — checked against trafilatura-cleaned content, not
-        # raw HTML, so boilerplate elsewhere on the page can't trigger this.
-        cleaned = _sold_check_text(html)
-        for phrase in SOLD_PHRASES:
-            if phrase in cleaned:
-                return CheckResult(price=None,
-                                   sold=f'SOLD/REMOVED — page says "{phrase}"',
-                                   debug='', engine='nodriver')
-
-        price = _extract_price_from_html(html)
-        if price is not None:
-            return CheckResult(price=price, sold=None, debug='', engine='nodriver')
+        # Identity, availability, structured price, sold phrases, regex —
+        # most trustworthy signal first (see _check_html).
+        try:
+            final_url = await page.evaluate('location.href')
+        except Exception:
+            final_url = None
+        verdict = _check_html(html, 'nodriver', url,
+                              final_url=final_url if isinstance(final_url, str) else None)
+        if verdict:
+            return verdict
 
         return CheckResult(price=None, sold=None,
                            debug=f'[nodriver:{title[:40]}] page loaded, no price found',
@@ -802,10 +916,10 @@ def _try_flaresolverr(url: str, browser) -> CheckResult:
 
     # Step B — quick price scan on FlareSolverr's own HTML response (avoids a
     # second browser launch if the static HTML already contains the price)
-    static_price = _extract_price_from_html(raw_html)
-    if static_price is not None:
-        print(f'    → flaresolverr static HTML had price ${static_price}')
-        return CheckResult(price=static_price, sold=None, debug='', engine='flaresolverr')
+    static = _check_html(raw_html, 'flaresolverr', url, final_url=solution.get('url'))
+    if static is not None:
+        print(f'    → flaresolverr static HTML: price={static.price} sold={bool(static.sold)}')
+        return static
 
     # Step C — inject cookies into Patchright for a full interactive session
     ctx = page = None
@@ -884,35 +998,11 @@ def _try_scraperapi(url: str) -> CheckResult:
 
         html = resp.text
 
-        # JSON-LD
-        for ld in re.findall(
-                r'<script[^>]+type=["\']application/ld\+json["\'][^>]*>(.*?)</script>',
-                html, re.DOTALL | re.IGNORECASE):
-            try:
-                data = json.loads(ld)
-                for item in (data if isinstance(data, list) else [data]):
-                    if not isinstance(item, dict):
-                        continue
-                    offers = item.get('offers', {})
-                    p = offers.get('price') if isinstance(offers, dict) else None
-                    if p:
-                        return CheckResult(price=float(str(p).replace(',', '')),
-                                           sold=None, debug='', engine='scraperapi')
-            except (json.JSONDecodeError, ValueError, AttributeError):
-                continue
-
-        # Sold phrases — checked against trafilatura-cleaned content, not
-        # raw HTML, so boilerplate elsewhere on the page can't trigger this.
-        cleaned = _sold_check_text(html)
-        for phrase in SOLD_PHRASES:
-            if phrase in cleaned:
-                return CheckResult(price=None,
-                                   sold=f'SOLD/REMOVED — page says "{phrase}"',
-                                   debug='', engine='scraperapi')
-
-        price = _extract_price_from_html(html)
-        if price is not None:
-            return CheckResult(price=price, sold=None, debug='', engine='scraperapi')
+        # Identity, availability, structured price, sold phrases, regex —
+        # most trustworthy signal first (see _check_html).
+        verdict = _check_html(html, 'scraperapi', url)
+        if verdict:
+            return verdict
 
         return CheckResult(price=None, sold=None,
                            debug='[scraperapi] page loaded but no price in rendered HTML',
@@ -958,35 +1048,11 @@ def _try_zenrows(url: str) -> CheckResult:
 
         html = resp.text
 
-        # JSON-LD
-        for ld in re.findall(
-                r'<script[^>]+type=["\']application/ld\+json["\'][^>]*>(.*?)</script>',
-                html, re.DOTALL | re.IGNORECASE):
-            try:
-                data = json.loads(ld)
-                for item in (data if isinstance(data, list) else [data]):
-                    if not isinstance(item, dict):
-                        continue
-                    offers = item.get('offers', {})
-                    p = offers.get('price') if isinstance(offers, dict) else None
-                    if p:
-                        return CheckResult(price=float(str(p).replace(',', '')),
-                                           sold=None, debug='', engine='zenrows')
-            except (json.JSONDecodeError, ValueError, AttributeError):
-                continue
-
-        # Sold phrases — checked against trafilatura-cleaned content, not
-        # raw HTML, so boilerplate elsewhere on the page can't trigger this.
-        cleaned = _sold_check_text(html)
-        for phrase in SOLD_PHRASES:
-            if phrase in cleaned:
-                return CheckResult(price=None,
-                                   sold=f'SOLD/REMOVED — page says "{phrase}"',
-                                   debug='', engine='zenrows')
-
-        price = _extract_price_from_html(html)
-        if price is not None:
-            return CheckResult(price=price, sold=None, debug='', engine='zenrows')
+        # Identity, availability, structured price, sold phrases, regex —
+        # most trustworthy signal first (see _check_html).
+        verdict = _check_html(html, 'zenrows', url)
+        if verdict:
+            return verdict
 
         return CheckResult(price=None, sold=None,
                            debug='[zenrows] page loaded but no price found in rendered HTML',
@@ -1552,6 +1618,11 @@ def main():
                 catalog_page_total = 0  # sum of pages followed across all catalog URLs
 
                 for url, opts in urls:
+                    if _is_cart_url(url):
+                        print(f'\n{sheet.title} row {row_idx}: skipped cart link → {url[:80]}')
+                        any_debug.append('link is a shopping cart, not a product page; '
+                                         'paste the product page link instead')
+                        continue
                     if _is_catalog_url(url):
                         print(f'\n{sheet.title} row {row_idx}: catalog → {url}')
                         prices, eng, pages = scrape_catalog_pages(url, browser)
@@ -1588,49 +1659,32 @@ def main():
                     if len(collected) == 1 and catalog_page_total == 0:
                         # Single listing URL → keep original compact note
                         note = f'{now}  [{engines[0]}]'
-                        if old_price_str and old_price_str not in ('TBD', ''):
-                            try:
-                                old = float(old_price_str.replace('$', '').replace(',', ''))
-                                note += ('  ⚠ CHANGED from $' + old_price_str
-                                         if old != avg else '  — unchanged')
-                            except ValueError:
-                                pass
-                        sheet.update_cell(row_idx, cols['price_col'], avg)
-                        if cols['checked_col']:
-                            sheet.update_cell(row_idx, cols['checked_col'], note)
-                        if cols['status_col']:
-                            sheet.update_cell(row_idx, cols['status_col'], 'Available')
-
                     elif catalog_page_total > 0:
                         # At least one catalog URL — summarise by item+page count
                         note = (f'{now}  avg ${avg:,.0f}  '
                                 f'({len(prices)} items / {catalog_page_total} page(s) '
                                 f'via {", ".join(engines)})')
-                        if old_price_str and old_price_str not in ('TBD', ''):
-                            try:
-                                old = float(old_price_str.replace('$', '').replace(',', ''))
-                                note += (f'  ⚠ CHANGED from ${old:,.0f}'
-                                         if old != avg else '  — unchanged')
-                            except ValueError:
-                                pass
-                        sheet.update_cell(row_idx, cols['price_col'], avg)
-                        if cols['checked_col']:
-                            sheet.update_cell(row_idx, cols['checked_col'], note)
-                        if cols['status_col']:
-                            sheet.update_cell(row_idx, cols['status_col'], 'Available')
-
                     else:
                         # Multiple comma-separated listing URLs → per-URL breakdown
                         parts = ' · '.join(f'${p:,.0f} [{e}]' for p, e in collected)
                         note  = (f'{now}  avg ${avg:,.0f} '
                                  f'({len(prices)}/{len(urls)} URLs): {parts}')
-                        if old_price_str and old_price_str not in ('TBD', ''):
-                            try:
-                                old = float(old_price_str.replace('$', '').replace(',', ''))
-                                note += (f'  ⚠ CHANGED from ${old:,.0f}'
-                                         if old != avg else '  — unchanged')
-                            except ValueError:
-                                pass
+
+                    old = _to_price(old_price_str)
+                    if old is not None and abs(avg - old) / old > MAX_PRICE_CHANGE:
+                        # Too big a jump to trust: keep the sheet's price and
+                        # say what the page showed, so a wrong match can't
+                        # silently overwrite a good number.
+                        note += (f'  ⚠ REVIEW: page showed ${avg:,.2f}, kept ${old:,.2f} '
+                                 f'(changed over {MAX_PRICE_CHANGE:.0%}, may be a wrong match; '
+                                 f'type the new price in if it is real)')
+                        print(f'    ⚠ held for review: ${old:,.2f} → ${avg:,.2f}')
+                        if cols['checked_col']:
+                            sheet.update_cell(row_idx, cols['checked_col'], note)
+                    else:
+                        if old is not None:
+                            note += (f'  ⚠ CHANGED from ${old:,.2f}'
+                                     if old != avg else '  — unchanged')
                         sheet.update_cell(row_idx, cols['price_col'], avg)
                         if cols['checked_col']:
                             sheet.update_cell(row_idx, cols['checked_col'], note)
