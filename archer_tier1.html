@@ -369,6 +369,103 @@ td .note { display: block; font-size: 13px; }
   .np-line { margin-top: 14px; }
 }
 @media (prefers-reduced-motion: reduce) { .ctl:active { transform: none; } }
+
+/* ── Added screens: map, cameras, build, launch, show, voice ── */
+.nav { overflow-y: auto; scrollbar-width: none; }
+.nav::-webkit-scrollbar { display: none; }
+.nav button { min-height: 52px; font-size: 18px; flex: none; }
+.topbar .voice-btn { height: 44px; padding: 0 18px; border-radius: 999px; background: var(--invert-bg); color: var(--invert-ink); font-weight: 600; }
+
+/* Next turn on Drive: the one map thing you need while moving. */
+.turn { margin-top: 14px; padding: 14px 18px; border-radius: var(--radius-inner); background: var(--surface); display: flex; gap: 16px; align-items: center; }
+.turn-text { flex: 1; min-width: 0; }
+.turn-dist { font-size: 30px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; }
+.turn-what { font-size: 18px; font-weight: 500; margin-top: 2px; }
+.turn-where { color: var(--muted); font-size: 14px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.turn .btn { height: 44px; flex: none; }
+body.moving .turn-dist { font-size: 40px; }
+body.moving .turn-where { display: none; }
+
+/* Map */
+.map-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--gap); height: 100%; }
+.map-canvas { position: relative; border-radius: var(--radius); background: var(--surface); overflow: hidden; min-height: 300px; }
+.map-note { position: absolute; inset: 0; display: grid; place-items: center; padding: var(--pad); text-align: center; color: var(--muted); z-index: 500; }
+.map-note.corner { inset: auto 12px 12px 12px; place-items: start; background: var(--ground); border-radius: var(--radius-inner); padding: 12px 14px; text-align: left; }
+.map-side { display: flex; flex-direction: column; gap: var(--gap); min-height: 0; overflow-y: auto; scrollbar-width: none; }
+.field { display: flex; gap: 8px; margin-top: 10px; }
+.field input, .form input, .form select {
+  flex: 1; min-width: 0; height: 48px; padding: 0 16px; border-radius: 999px; border: 0;
+  background: var(--ground); color: var(--text); font: inherit; user-select: text;
+}
+.field input::placeholder, .form input::placeholder { color: var(--faint); }
+.map-gps { color: var(--muted); font-size: 14px; margin-top: 10px; }
+.map-gps.stale { color: var(--caution); }
+.leaflet-container { background: var(--surface) !important; font: inherit !important; }
+
+/* Cameras */
+.cams { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); margin-top: 18px; }
+.cam { background: var(--surface); border-radius: var(--radius); overflow: hidden; }
+.cam.wide { grid-column: 1 / -1; }
+.cam-view { position: relative; aspect-ratio: 16 / 9; background: var(--ground); display: grid; place-items: center; color: var(--muted); }
+.cam.wide .cam-view { aspect-ratio: auto; height: 250px; }
+.cam-view img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cam-view:fullscreen { aspect-ratio: auto; height: 100%; }
+.cam-view:fullscreen img { object-fit: contain; }
+.cam-bar { display: flex; align-items: center; gap: 10px; padding: 12px 14px; flex-wrap: wrap; }
+.cam-bar .name { font-weight: 600; margin-right: auto; }
+.cam-bar .btn { height: 40px; padding: 0 16px; }
+.cam-note { padding: 0 14px 12px; color: var(--muted); font-size: 14px; }
+
+/* Build */
+.build-list { margin-top: 6px; }
+.build-group { color: var(--faint); font-size: 14px; font-weight: 500; padding: 14px 0 2px; }
+.part { display: flex; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--raised); }
+.part .main { flex: 1; min-width: 0; }
+.part .main b { font-weight: 600; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.part .main span { color: var(--muted); font-size: 14px; }
+.part .btn { height: 40px; padding: 0 14px; flex: none; }
+.form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+.form .wide { grid-column: 1 / -1; }
+.form label { display: flex; flex-direction: column; gap: 6px; color: var(--muted); font-size: 14px; }
+.form input, .form select { flex: none; width: 100%; border-radius: 14px; }
+.form .actions { grid-column: 1 / -1; display: flex; gap: 10px; align-items: center; }
+.form-msg { color: var(--muted); font-size: 14px; }
+
+/* Launch */
+.launch-row { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--gap); margin-top: 18px; }
+.launch-big { background: var(--surface); border-radius: var(--radius); padding: var(--pad); display: flex; flex-direction: column; gap: 14px; }
+.launch-stage { font-size: 34px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; }
+.launch-btn { height: 96px; border-radius: 999px; background: var(--invert-bg); color: var(--invert-ink); font-size: 26px; font-weight: 600; }
+.launch-btn:active { transform: scale(0.98); }
+.launch-btn[disabled] { background: var(--raised); color: var(--faint); cursor: default; }
+.splits td { padding: 9px 0; }
+
+/* Show mode */
+.show-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 18px; }
+.show-grid button { height: 72px; border-radius: var(--radius-inner); background: var(--surface); font-size: 19px; font-weight: 500; }
+.show-grid button[aria-pressed="true"] { background: var(--invert-bg); color: var(--invert-ink); font-weight: 600; }
+.show-msg { margin-top: 18px; font-size: 22px; font-weight: 500; min-height: 32px; }
+
+/* Voice */
+.voice { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); width: min(720px, calc(100% - 32px)); background: var(--surface); border-radius: var(--radius); padding: 18px var(--pad); z-index: 25; box-shadow: 0 0 0 1px var(--raised); }
+.voice-head { display: flex; align-items: center; gap: 12px; }
+.voice-head h2 { font-size: 20px; font-weight: 600; flex: 1; }
+.voice-reply { font-size: 20px; font-weight: 500; margin-top: 12px; min-height: 28px; }
+.voice-hint { color: var(--faint); font-size: 14px; margin-top: 6px; }
+.btn.listening { background: var(--invert-bg); color: var(--invert-ink); }
+
+@media (max-width: 899px), (orientation: portrait) {
+  .nav { overflow-x: auto; overflow-y: hidden; }
+  .nav button { flex: none; min-width: 84px; font-size: 15px; }
+  .topbar .voice-btn, .topbar .settings-btn { padding: 0 14px; }
+  .map-wrap, .launch-row { grid-template-columns: 1fr; height: auto; }
+  .map-canvas { height: 52vh; }
+  .cams { grid-template-columns: 1fr; }
+  .cam.wide .cam-view { height: auto; aspect-ratio: 16 / 9; }
+  .show-grid { grid-template-columns: 1fr 1fr; }
+  .form { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) { .launch-btn:active { transform: none; } }
 </style>
 </head>
 <body>
@@ -384,14 +481,20 @@ td .note { display: block; font-size: 13px; }
     <span class="link" id="link-detail"></span>
     <span class="spacer"></span>
     <span class="clock" id="clock">--:--</span>
+    <button class="voice-btn" id="voice-btn" type="button">Voice</button>
     <button class="settings-btn" id="settings-btn" type="button">Settings</button>
   </header>
 
   <nav class="nav" aria-label="Screens">
     <button type="button" data-screen="drive" aria-current="page">Drive</button>
+    <button type="button" data-screen="map">Map<span class="why" hidden>When stopped</span></button>
+    <button type="button" data-screen="music">Music</button>
+    <button type="button" data-screen="cams">Cameras<span class="why" hidden>When stopped</span></button>
     <button type="button" data-screen="truck">Truck<span class="why" hidden>When stopped</span></button>
     <button type="button" data-screen="trip">Trip<span class="why" hidden>When stopped</span></button>
-    <button type="button" data-screen="music">Music</button>
+    <button type="button" data-screen="build">Build<span class="why" hidden>When stopped</span></button>
+    <button type="button" data-screen="launch">Launch<span class="why" hidden>When stopped</span></button>
+    <button type="button" data-screen="show">Show<span class="why" hidden>When stopped</span></button>
   </nav>
 
   <main>
@@ -403,6 +506,15 @@ td .note { display: block; font-size: 13px; }
           <div class="alert" id="alert" role="alert" hidden></div>
           <h1 class="status-line" id="status-line">Waiting for the truck</h1>
           <p class="status-sub" id="status-sub"></p>
+          <div class="turn" id="turn" hidden>
+            <div class="turn-text">
+              <div class="turn-dist live-value" id="turn-dist"></div>
+              <div class="turn-what" id="turn-what"></div>
+              <div class="turn-where" id="turn-where"></div>
+            </div>
+            <button class="btn" type="button" id="btn-end-trip">End</button>
+          </div>
+
 
           <div class="speed-row">
             <div class="speed"><span class="num live-value" id="speed">--</span><span class="unit">mph</span></div>
@@ -519,6 +631,136 @@ td .note { display: block; font-size: 13px; }
         <button class="btn primary" type="button" id="btn-spotify-connect" style="margin-top:18px" hidden>Connect Spotify</button>
       </div>
     </section>
+
+    <!-- MAP -->
+    <section class="screen" id="screen-map" hidden aria-labelledby="map-title">
+      <div class="map-wrap">
+        <div class="map-canvas" id="map-canvas"><div class="map-note" id="map-note">Opening the map</div></div>
+        <div class="map-side">
+          <div class="panel">
+            <h1 class="page-title" id="map-title">Map</h1>
+            <form class="field" id="trip-form" autocomplete="off">
+              <input type="text" id="trip-dest" placeholder="Where to?" aria-label="Destination" enterkeyhint="go">
+              <button class="btn primary" type="submit">Go</button>
+            </form>
+            <p class="map-gps" id="map-gps">Waiting for a GPS fix.</p>
+            <button class="btn" type="button" id="map-center" style="margin-top:12px" hidden>Center on truck</button>
+          </div>
+          <div class="panel" id="map-trip" hidden>
+            <h2>Trip</h2>
+            <p id="map-trip-text"></p>
+            <p class="page-sub" id="map-trip-next"></p>
+            <button class="btn" type="button" id="btn-end-trip-2" style="margin-top:12px">End trip</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CAMERAS -->
+    <section class="screen" id="screen-cams" hidden aria-labelledby="cams-title">
+      <div class="page" style="max-width:none">
+        <h1 class="page-title" id="cams-title">Cameras</h1>
+        <p class="page-sub" id="cams-sub">No cameras are connected yet, so the views below play a sample clip.</p>
+        <div class="cams">
+          <div class="cam wide" data-cam="front">
+            <div class="cam-view"></div>
+            <div class="cam-bar"><span class="name">Front</span><span class="pill"></span><button class="btn" type="button" data-act="snap">Save picture</button><button class="btn" type="button" data-act="full">Full screen</button></div>
+            <p class="cam-note"></p>
+          </div>
+          <div class="cam" data-cam="rear">
+            <div class="cam-view"></div>
+            <div class="cam-bar"><span class="name">Rear</span><span class="pill"></span><button class="btn" type="button" data-act="snap">Save picture</button><button class="btn" type="button" data-act="full">Full screen</button></div>
+            <p class="cam-note"></p>
+          </div>
+          <div class="cam" data-cam="cab">
+            <div class="cam-view"></div>
+            <div class="cam-bar"><span class="name">Cabin</span><span class="pill"></span><button class="btn" type="button" data-act="snap">Save picture</button><button class="btn" type="button" data-act="full">Full screen</button></div>
+            <p class="cam-note"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- BUILD -->
+    <section class="screen" id="screen-build" hidden aria-labelledby="build-title">
+      <div class="page">
+        <h1 class="page-title" id="build-title">Build</h1>
+        <p class="page-sub" id="build-sub">Waiting for the build list</p>
+        <div class="figures">
+          <div class="figure"><div class="k">Installed</div><div class="v live-value" id="bld-pct">-</div><div class="s" id="bld-left"></div></div>
+          <div class="figure"><div class="k">Parts</div><div class="v live-value" id="bld-count">-</div><div class="s" id="bld-phase"></div></div>
+          <div class="figure"><div class="k">At the crank</div><div class="v live-value" id="bld-crank">-</div><div class="s" id="bld-crank-tq"></div></div>
+          <div class="figure"><div class="k">At the wheels</div><div class="v live-value" id="bld-wheel">-</div><div class="s" id="bld-wheel-tq"></div></div>
+        </div>
+        <div class="grid-2">
+          <div class="panel full">
+            <h2>Parts<span class="aside">Tap a part's status to move it to the next step</span></h2>
+            <div class="build-list" id="bld-list"><p class="empty">No parts yet.</p></div>
+          </div>
+          <div class="panel full">
+            <h2>Add a part</h2>
+            <form class="form" id="bld-form" autocomplete="off">
+              <label class="wide">Name<input type="text" id="bld-name" required maxlength="120"></label>
+              <label>Part number<input type="text" id="bld-pn" maxlength="60"></label>
+              <label>Status<select id="bld-status">
+                <option value="ordered">Ordered</option><option value="on_hand" selected>On hand</option>
+                <option value="installed_truck">In truck</option><option value="installed_engine">On engine</option>
+              </select></label>
+              <label>Power gain (hp)<input type="number" id="bld-hp" inputmode="decimal" min="0" step="1"></label>
+              <label>Torque gain (lb-ft)<input type="number" id="bld-tq" inputmode="decimal" min="0" step="1"></label>
+              <div class="actions"><button class="btn primary" type="submit">Add part</button><span class="form-msg" id="bld-msg" role="status"></span></div>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- LAUNCH -->
+    <section class="screen" id="screen-launch" hidden aria-labelledby="launch-title">
+      <div class="page">
+        <h1 class="page-title" id="launch-title">Launch</h1>
+        <p class="page-sub">Times a quarter-mile run from a stop. Only on a track or a closed road.</p>
+        <div class="launch-row">
+          <div class="launch-big">
+            <div class="launch-stage" id="launch-stage">Not staged</div>
+            <p class="page-sub" id="launch-help">Stage when you're lined up, then launch.</p>
+            <button class="launch-btn" type="button" id="launch-btn">Stage</button>
+          </div>
+          <div class="panel">
+            <h2>Best</h2>
+            <table><tbody>
+              <tr><td>Quarter mile</td><td class="num live-value" id="lc-best-et">-</td></tr>
+              <tr><td>Trap speed</td><td class="num live-value" id="lc-best-mph">-</td></tr>
+              <tr><td>0 to 60</td><td class="num live-value" id="lc-best-060">-</td></tr>
+            </tbody></table>
+          </div>
+          <div class="panel full" style="grid-column:1/-1">
+            <h2>Last run<span class="aside" id="lc-last-date"></span></h2>
+            <table class="splits"><tbody id="lc-splits"><tr><td class="empty">No runs yet.</td></tr></tbody></table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SHOW -->
+    <section class="screen" id="screen-show" hidden aria-labelledby="show-title">
+      <div class="page">
+        <h1 class="page-title" id="show-title">Show mode</h1>
+        <p class="page-sub">Archer puts on a show through the speakers. Parked only.</p>
+        <div class="show-grid" id="show-grid">
+          <button type="button" data-mode="FLEX" aria-pressed="false">Flex</button>
+          <button type="button" data-mode="SLAM" aria-pressed="false">Slam</button>
+          <button type="button" data-mode="DRUNK" aria-pressed="false">Drunk</button>
+          <button type="button" data-mode="STALKER" aria-pressed="false">Stalker</button>
+          <button type="button" data-mode="KAREN" aria-pressed="false">Karen</button>
+          <button type="button" data-mode="STADIUM" aria-pressed="false">Stadium</button>
+          <button type="button" data-mode="THERAPY" aria-pressed="false">Therapy</button>
+          <button type="button" data-mode="CONCERT" aria-pressed="false">Concert</button>
+          <button type="button" data-mode="GOODBYE" aria-pressed="false">Goodbye</button>
+        </div>
+        <p class="show-msg" id="show-msg" role="status"></p>
+      </div>
+    </section>
   </main>
 </div>
 
@@ -536,7 +778,7 @@ td .note { display: block; font-size: 13px; }
     </div>
     <div class="setting"><div class="label">Vehicle</div><div class="desc" id="set-vehicle">Not set</div></div>
     <div class="setting"><div class="label">Data from</div><div class="desc" id="set-source">Waiting for the truck</div></div>
-    <div class="setting"><div class="label">This design</div><div class="desc">Archer v2, a fresh design for comparison (branch archer-redesign-v2). Map, cameras, build list, launch and show mode are only in the current design.</div></div>
+    <div class="setting"><div class="label">This design</div><div class="desc">Archer v2, a fresh design for comparison (branch archer-redesign-v2). Cameras play a sample clip until a real camera is connected.</div></div>
     <div class="sheet-actions">
       <button class="btn danger" type="button" id="btn-logout">Sign out</button>
       <button class="btn primary" type="button" id="btn-close-sheet">Done</button>
@@ -544,13 +786,28 @@ td .note { display: block; font-size: 13px; }
   </div>
 </div>
 
+<div class="voice" id="voice" role="dialog" aria-labelledby="voice-title" hidden>
+  <div class="voice-head">
+    <h2 id="voice-title">Ask Archer</h2>
+    <button class="btn" type="button" id="voice-mic">Speak</button>
+    <button class="btn" type="button" id="voice-close">Close</button>
+  </div>
+  <form class="field" id="voice-form" autocomplete="off">
+    <input type="text" id="voice-input" placeholder="Say or type a command" aria-label="Command" enterkeyhint="send">
+    <button class="btn primary" type="submit">Send</button>
+  </form>
+  <p class="voice-reply" id="voice-reply" role="status" aria-live="polite"></p>
+  <p class="voice-hint">Try "take me to Walmart", "status", "next song" or "show map".</p>
+</div>
+
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script>
 'use strict';
 // ─────────────────────────────────────────────────────────────
-// Archer v2. Read-only: this page only reads the truck. The only
-// things it sends are music controls, sign-out and the session token.
+// Archer v2. It never changes how the truck runs. What it sends:
+// music controls, voice commands, directions requests, build-list
+// edits, drag-timer stage and launch, show mode and sign-out.
 // ─────────────────────────────────────────────────────────────
 
 const $ = id => document.getElementById(id);
@@ -635,7 +892,7 @@ let d = null;                 // last /display_data answer
 const target = {speed: 0, rpm: 0}, shown = {speed: 0, rpm: 0};
 let fails = 0, lastLiveAt = null, offline = false;
 let moving = false, screen = 'drive';
-const LOCKED = ['truck', 'trip'];
+const LOCKED = ['truck', 'trip', 'map', 'cams', 'build', 'launch', 'show'];
 const peaks = {}; const pageOpenedAt = new Date();
 
 // ── Polling ──
@@ -656,6 +913,7 @@ async function poll() {
     takeReading('transTemp', sd.trans_temp);
     for (const k of ['coolant', 'oilTemp', 'transTemp']) notePeak(k, value[k]);
     notePeak('rpm', target.rpm); notePeak('boost', num(d.boost));
+    noteFix(num(d.gps_lat), num(d.gps_lon), 'truck');
     updateMoving(target.speed);
     render();
   } catch (e) {
@@ -702,6 +960,10 @@ function render() {
   renderDrive(settled);
   if (screen === 'truck') renderTruck(settled);
   if (screen === 'trip') renderTrip();
+  if (screen === 'cams') renderCams();
+  if (screen === 'build') renderBuild();
+  if (screen === 'launch') renderLaunch();
+  renderTrip2();
 }
 
 function renderLink() {
@@ -949,7 +1211,7 @@ function frame() {
 
 // ── Navigation ──
 function show(name) {
-  if (moving && LOCKED.includes(name)) { toast(`${name === 'truck' ? 'Truck readings open' : 'Trip opens'} when you're stopped.`); return; }
+  if (moving && LOCKED.includes(name)) { toast(`${lockedWord(name)} when you're stopped.`); return; }
   screen = name;
   document.querySelectorAll('.screen').forEach(s => { s.hidden = s.id !== 'screen-' + name; });
   document.querySelectorAll('.nav button').forEach(b => {
@@ -957,6 +1219,10 @@ function show(name) {
   });
   try { sessionStorage.setItem('archer_v2_screen', name); } catch (e) {}
   if (name === 'music') pollSpotify();
+  if (name === 'map') mapOpen();
+  if (name === 'cams') renderCams();
+  if (name === 'build') renderBuild();
+  if (name === 'launch') renderLaunch();
   render();
 }
 document.querySelectorAll('.nav button').forEach(b => b.addEventListener('click', () => show(b.dataset.screen)));
@@ -973,6 +1239,7 @@ function setTheme(t) {
   document.querySelector('meta[name=theme-color]').content = t === 'day' ? '#ffffff' : '#000000';
   document.querySelectorAll('[data-theme-choice]').forEach(b => b.setAttribute('aria-pressed', b.dataset.themeChoice === t ? 'true' : 'false'));
   try { localStorage.setItem('archer_v2_theme', t); } catch (e) {}
+  if (typeof mapSetTiles === 'function') mapSetTiles();
 }
 document.querySelectorAll('[data-theme-choice]').forEach(b => b.addEventListener('click', () => setTheme(b.dataset.themeChoice)));
 
@@ -1048,6 +1315,447 @@ $('btn-spotify-connect').addEventListener('click', async () => {
   try { const r = await fetch('/spotify/login'); const s = await r.json(); if (s.redirect) window.location.href = s.redirect; } catch (e) {}
 });
 
+
+// ════════════════════════════════════════════════════════════
+// Added screens: map and navigation, cameras, build, launch,
+// show mode and voice. Same rules as above: server values go in
+// with textContent, nothing flashes, and state is never colour alone.
+// ════════════════════════════════════════════════════════════
+
+const haversine = (a, b, c, e) => { // metres
+  const R = 6371000, r = x => x * Math.PI / 180;
+  const dLa = r(c - a), dLo = r(e - b);
+  const h = Math.sin(dLa / 2) ** 2 + Math.cos(r(a)) * Math.cos(r(c)) * Math.sin(dLo / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+};
+const distWords = m => {
+  const mi = m / 1609.34;
+  if (mi < 0.1) return `${Math.max(50, Math.round(m * 3.28084 / 50) * 50)} ft`;
+  return `${mi < 10 ? mi.toFixed(1) : Math.round(mi)} mi`;
+};
+const cssVar = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const lockedWord = n => ({truck: 'Truck readings open', trip: 'Trip opens', map: 'The map opens', cams: 'Cameras open', build: 'The build list opens', launch: 'Launch opens', show: 'Show mode opens'}[n] || 'That opens');
+
+// ── Position: this screen's GPS first, the truck's GPS as a fallback ──
+const GPS_STALE_MS = 30000;
+const fix = {lat: null, lon: null, ts: 0, from: ''};
+function noteFix(lat, lon, from) {
+  if (typeof lat !== 'number' || typeof lon !== 'number' || !isFinite(lat) || !isFinite(lon) || (lat === 0 && lon === 0)) return;
+  // The truck's reading never overrides a fresh fix from this screen.
+  if (from === 'truck' && fix.from === 'screen' && Date.now() - fix.ts < GPS_STALE_MS) return;
+  fix.lat = lat; fix.lon = lon; fix.ts = Date.now(); fix.from = from;
+  tripProgress(); mapUpdateTruck();
+}
+const fixFresh = () => fix.ts > 0 && Date.now() - fix.ts < GPS_STALE_MS;
+let gpsWatch = null;
+function startGps() {
+  if (gpsWatch != null || !navigator.geolocation) return;
+  try { gpsWatch = navigator.geolocation.watchPosition(p => noteFix(p.coords.latitude, p.coords.longitude, 'screen'), () => {}, {enableHighAccuracy: true, maximumAge: 2000}); } catch (e) {}
+}
+
+// ── Trip: directions from Archer, kept on this screen for 12 hours ──
+const TRIP_KEY = 'archer_v2_trip', TRIP_KEEP_MS = 12 * 3600000;
+let trip = null; // {destination, steps, idx, route, destLat, destLon, totalMi, totalMin, savedAt}
+function saveTrip() { try { trip ? localStorage.setItem(TRIP_KEY, JSON.stringify(trip)) : localStorage.removeItem(TRIP_KEY); } catch (e) {} }
+function stepWords(s) {
+  if (!s) return '';
+  const road = s.instruction || '', mod = s.modifier || '';
+  switch (s.maneuver) {
+    case 'arrive': return `Arrive at ${trip ? trip.destination.split(',')[0] : 'your stop'}`;
+    case 'depart': return `Head ${mod}${road ? ' on ' + road : ''}`.trim();
+    case 'turn': return `Turn ${mod}${road ? ' onto ' + road : ''}`;
+    case 'merge': return `Merge ${mod}${road ? ' onto ' + road : ''}`;
+    case 'on ramp': return `Take the ramp${road ? ' onto ' + road : ''}`;
+    case 'off ramp': return `Take the exit${road ? ' onto ' + road : ''}`;
+    case 'fork': return `Keep ${mod}${road ? ' onto ' + road : ''}`;
+    case 'roundabout': case 'rotary': return 'Enter the roundabout';
+    case 'exit roundabout': case 'exit rotary': return `Exit${road ? ' onto ' + road : ''}`;
+    case 'end of road': return `At the end of the road, turn ${mod}${road ? ' onto ' + road : ''}`;
+    default: return road ? `Continue on ${road}` : 'Continue';
+  }
+}
+async function startTrip(dest) {
+  dest = String(dest || '').trim();
+  if (!dest) return 'Where to?';
+  let q = `/navigate?dest=${encodeURIComponent(dest)}`;
+  if (fixFresh()) q += `&lat=${fix.lat}&lon=${fix.lon}`;
+  let r;
+  try { r = await (await fetch(q)).json(); } catch (e) { return "Can't reach Archer for directions."; }
+  if (!r || r.error || !Array.isArray(r.steps) || !r.steps.length) return (r && typeof r.error === 'string') ? r.error : "Can't get directions right now.";
+  trip = {
+    destination: String(r.destination || dest), steps: r.steps, idx: r.steps.length > 1 ? 1 : 0,
+    route: Array.isArray(r.route) ? r.route : [], destLat: parseFloat(r.dest_lat), destLon: parseFloat(r.dest_lon),
+    totalMi: num(r.total_distance_mi), totalMin: num(r.total_duration_min), savedAt: Date.now(),
+  };
+  saveTrip(); startGps(); renderTrip2(); mapDrawRoute();
+  const first = trip.steps[trip.idx];
+  return `${trip.totalMi != null ? trip.totalMi + ' miles' : 'Directions'} to ${trip.destination.split(',')[0]}. ${stepWords(first)}.`;
+}
+function endTrip() { trip = null; saveTrip(); renderTrip2(); mapDrawRoute(); }
+function tripProgress() {
+  if (!trip || !fixFresh()) { renderTrip2(); return; }
+  // Passing within 30 m of the next turn moves on to the one after it.
+  while (trip.idx < trip.steps.length) {
+    const s = trip.steps[trip.idx];
+    if (!isFinite(s.lat) || haversine(fix.lat, fix.lon, s.lat, s.lon) > 30 || s.maneuver === 'arrive') break;
+    trip.idx++; saveTrip();
+  }
+  if (isFinite(trip.destLat) && haversine(fix.lat, fix.lon, trip.destLat, trip.destLon) < 40) {
+    toast(`You've arrived at ${trip.destination.split(',')[0]}.`); endTrip(); return;
+  }
+  renderTrip2(); mapDrawRoute();
+}
+function renderTrip2() {
+  const on = !!trip;
+  $('turn').hidden = !on; $('map-trip').hidden = !on;
+  if (!on) return;
+  const s = trip.steps[Math.min(trip.idx, trip.steps.length - 1)];
+  const far = fixFresh() && s && isFinite(s.lat) ? haversine(fix.lat, fix.lon, s.lat, s.lon) : null;
+  $('turn-dist').textContent = far != null ? `In ${distWords(far)}` : 'Next';
+  $('turn-what').textContent = stepWords(s);
+  $('turn-where').textContent = `To ${trip.destination.split(',')[0]}` + (fixFresh() ? '' : '. Waiting for GPS');
+  $('map-trip-text').textContent = `${trip.destination}${trip.totalMi != null ? `, ${trip.totalMi} mi` : ''}${trip.totalMin != null ? ` (about ${trip.totalMin} min)` : ''}`;
+  $('map-trip-next').textContent = `Next: ${stepWords(s)}${far != null ? ` in ${distWords(far)}` : ''}`;
+}
+$('btn-end-trip').addEventListener('click', () => { endTrip(); toast('Trip ended.'); });
+$('btn-end-trip-2').addEventListener('click', () => { endTrip(); toast('Trip ended.'); });
+$('trip-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const v = $('trip-dest').value; if (!v.trim()) return;
+  toast(`Looking up ${v.trim()}`);
+  const said = await startTrip(v);
+  toast(said); if (trip) $('trip-dest').value = '';
+});
+
+// ── The map: Leaflet and the offline Missouri tiles, both served by Archer ──
+let map = null, mapLayers = null, mapStarting = null, mapFollowOn = true, mapRouteKey = '', mapTileTheme = '';
+function mapNote(text, corner) {
+  const n = $('map-note'); n.hidden = !text; n.textContent = text || ''; n.classList.toggle('corner', !!corner);
+}
+function loadScript(src) {
+  return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error(src)); document.head.appendChild(s); });
+}
+function mapOpen() {
+  startGps();
+  if (map) { map.invalidateSize(); mapUpdateTruck(); mapDrawRoute(); return; }
+  if (mapStarting) return;
+  mapStarting = (async () => {
+    let st;
+    try { st = await (await fetch('/map/status')).json(); } catch (e) { mapNote("Can't reach Archer to load the map."); mapStarting = null; return; }
+    if (!st.libs) { mapNote('The map isn\'t set up on Archer yet. Run scripts/get_offline_map.sh on the Pi once with internet.'); mapStarting = null; return; }
+    try {
+      if (!document.querySelector('link[data-map-css]')) {
+        const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/map/lib/leaflet.css'; l.setAttribute('data-map-css', '1'); document.head.appendChild(l);
+      }
+      if (!window.L) await loadScript('/map/lib/leaflet.js');
+      if (st.map && !window.protomapsL) await loadScript('/map/lib/protomaps-leaflet.js');
+    } catch (e) { mapNote('The map code on Archer would not load. Run scripts/get_offline_map.sh again.'); mapStarting = null; return; }
+    map = L.map('map-canvas', {zoomControl: true, attributionControl: true, minZoom: 6, maxZoom: 17, maxBounds: [[34.5, -97.5], [42, -87.5]]});
+    mapLayers = {tiles: null, route: L.layerGroup().addTo(map), truck: null, next: null};
+    if (st.map) { mapSetTiles(); mapNote(''); }
+    else mapNote('The Missouri map file isn\'t on Archer yet, so only the truck and the route show.', true);
+    map.on('dragstart', () => { mapFollowOn = false; $('map-center').hidden = false; });
+    if (fix.ts) map.setView([fix.lat, fix.lon], 14); else map.fitBounds([[35.99, -95.78], [40.62, -89.09]]);
+    mapStarting = null; mapUpdateTruck(); mapDrawRoute();
+  })();
+}
+function mapSetTiles() {
+  if (!map || !window.protomapsL) return;
+  const want = document.documentElement.dataset.theme === 'day' ? 'light' : 'dark';
+  if (want === mapTileTheme) return;
+  if (mapLayers.tiles) map.removeLayer(mapLayers.tiles);
+  mapLayers.tiles = protomapsL.leafletLayer({url: '/map/missouri.pmtiles', flavor: want, lang: 'en', attribution: '© OpenStreetMap contributors, Protomaps'}).addTo(map);
+  mapTileTheme = want;
+}
+function mapUpdateTruck() {
+  const g = $('map-gps'), fresh = fixFresh();
+  if (!fix.ts) { g.textContent = 'Waiting for a GPS fix.'; g.classList.remove('stale'); }
+  else if (fresh) { g.textContent = fix.from === 'truck' ? 'Position from the truck\'s GPS.' : 'GPS fix is current.'; g.classList.remove('stale'); }
+  else { g.textContent = `GPS signal lost. The truck shows where it was at ${fmtTime(new Date(fix.ts))}.`; g.classList.add('stale'); }
+  if (!map || !fix.ts) return;
+  const ll = [fix.lat, fix.lon];
+  // Lost signal: the dot goes hollow, so the change is shape, not only colour.
+  const style = {radius: 9, weight: 3, color: cssVar('--text'), fillColor: cssVar('--text'), fillOpacity: fresh ? 1 : 0};
+  if (!mapLayers.truck) mapLayers.truck = L.circleMarker(ll, style).addTo(map);
+  else mapLayers.truck.setLatLng(ll).setStyle(style);
+  if (mapFollowOn && screen === 'map') map.panTo(ll, {animate: false});
+}
+function mapDrawRoute() {
+  if (!map) return;
+  const line = trip ? trip.route : [];
+  const key = trip ? trip.destination + '|' + line.length : '';
+  if (key !== mapRouteKey) {
+    mapRouteKey = key; mapLayers.route.clearLayers(); mapLayers.next = null;
+    if (line.length > 1) L.polyline(line, {color: cssVar('--cold'), weight: 6, opacity: 0.9}).addTo(mapLayers.route);
+    if (trip && isFinite(trip.destLat)) L.circleMarker([trip.destLat, trip.destLon], {radius: 8, weight: 3, color: cssVar('--ground'), fillColor: cssVar('--cold'), fillOpacity: 1}).addTo(mapLayers.route);
+  }
+  const s = trip && trip.steps[trip.idx];
+  if (s && isFinite(s.lat)) {
+    if (!mapLayers.next) mapLayers.next = L.circleMarker([s.lat, s.lon], {radius: 6, weight: 3, color: cssVar('--cold'), fillColor: cssVar('--ground'), fillOpacity: 1}).addTo(mapLayers.route);
+    else mapLayers.next.setLatLng([s.lat, s.lon]);
+  }
+}
+$('map-center').addEventListener('click', () => {
+  mapFollowOn = true; $('map-center').hidden = true;
+  if (map && fix.ts) map.setView([fix.lat, fix.lon], Math.max(map.getZoom(), 13));
+});
+
+// ── Cameras: a live feed when Archer has one, otherwise a sample clip ──
+const SAMPLE_CAM = {front: '/static/cam_sample_front.gif', rear: '/static/cam_sample_rear.gif', cab: '/static/cam_sample_front.gif'};
+const camUrlOk = u => typeof u === 'string' && (/^https?:\/\//.test(u) || /^\/[^/]/.test(u));
+function renderCams() {
+  const cams = (d && d.cameras) || {};
+  let live = 0;
+  document.querySelectorAll('.cam[data-cam]').forEach(card => {
+    const id = card.dataset.cam, c = cams[id] || {};
+    const isLive = c.status === 'online' && camUrlOk(c.url);
+    if (isLive) live++;
+    const src = isLive ? c.url : SAMPLE_CAM[id];
+    const view = card.querySelector('.cam-view');
+    let img = view.querySelector('img');
+    if (!img) { img = document.createElement('img'); img.alt = ''; view.appendChild(img); }
+    if (img.getAttribute('src') !== src) img.src = src;
+    img.alt = isLive ? `${card.querySelector('.name').textContent} camera, live` : `Sample clip of a road, not a real camera`;
+    card.dataset.live = isLive ? '1' : '0';
+    const pill = card.querySelector('.pill');
+    pill.textContent = isLive ? 'Live' : 'Sample, not live';
+    pill.className = 'pill' + (isLive ? '' : ' caution');
+    card.querySelector('.cam-note').textContent = isLive ? '' : 'No camera connected here. This clip is a stand-in so you can see the layout.';
+  });
+  $('cams-sub').textContent = live
+    ? `${live} camera${live === 1 ? '' : 's'} live. The rest play a sample clip.`
+    : 'No cameras are connected yet, so the views below play a sample clip.';
+}
+document.querySelectorAll('.cam[data-cam]').forEach(card => {
+  card.querySelector('[data-act=full]').addEventListener('click', () => {
+    const v = card.querySelector('.cam-view');
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    else if (v.requestFullscreen) v.requestFullscreen().catch(() => toast('This screen can\'t go full screen.'));
+    else toast('This screen can\'t go full screen.');
+  });
+  card.querySelector('[data-act=snap]').addEventListener('click', () => {
+    const img = card.querySelector('.cam-view img');
+    if (!img || !img.naturalWidth) { toast('No picture to save yet.'); return; }
+    try {
+      const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
+      c.getContext('2d').drawImage(img, 0, 0);
+      c.toBlob(b => {
+        if (!b) { toast('Couldn\'t save that picture.'); return; }
+        const a = document.createElement('a'); a.href = URL.createObjectURL(b);
+        a.download = `archer_${card.dataset.cam}_${card.dataset.live === '1' ? '' : 'sample_'}${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}.png`;
+        document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+        toast(card.dataset.live === '1' ? 'Picture saved.' : 'Saved a frame of the sample clip.');
+      }, 'image/png');
+    } catch (e) { toast('This camera doesn\'t allow saving pictures.'); }
+  });
+});
+
+// ── Build list ──
+const PART_STEPS = ['ordered', 'on_hand', 'installed_truck', 'installed_engine'];
+const PART_WORD = {ordered: 'Ordered', on_hand: 'On hand', installed_truck: 'In truck', installed_engine: 'On engine'};
+const PHASE_WORD = {1: 'Phase 1: stock LQ4 6.0L', 2: 'Phase 2: LSA supercharged', 3: 'Phase 3: built motor'};
+let buildKey = '', removeArmed = null, removeTimer = null;
+function renderBuild(parts) {
+  parts = Array.isArray(parts) ? parts : (d && Array.isArray(d.build_parts) ? d.build_parts : null);
+  const p = d && d.build_power;
+  if (p) {
+    setValue($('bld-crank'), num(p.crank_hp) != null ? String(Math.round(p.crank_hp)) : '-', 'hp');
+    $('bld-crank-tq').textContent = num(p.crank_tq) != null ? `${Math.round(p.crank_tq)} lb-ft` : '';
+    setValue($('bld-wheel'), num(p.wheel_hp) != null ? String(Math.round(p.wheel_hp)) : '-', 'hp');
+    $('bld-wheel-tq').textContent = num(p.wheel_tq) != null ? `${Math.round(p.wheel_tq)} lb-ft, estimated` : '';
+  }
+  $('bld-phase').textContent = d && PHASE_WORD[d.build_phase] ? PHASE_WORD[d.build_phase] : '';
+  if (!parts) return;
+  const done = parts.filter(x => x.status === 'installed_engine' || x.status === 'installed_truck').length;
+  setValue($('bld-pct'), parts.length ? String(Math.round(done / parts.length * 100)) : '-', parts.length ? '%' : '');
+  $('bld-left').textContent = parts.length ? (done === parts.length ? 'All installed' : `${parts.length - done} to install`) : '';
+  $('bld-count').textContent = String(parts.length);
+  $('build-sub').textContent = parts.length ? `${done} of ${parts.length} parts installed.` : 'Nothing on the build list yet.';
+  // Rebuilt only when the list changes, so a tap that spans a poll isn't lost.
+  const key = JSON.stringify(parts.map(x => [x.id, x.name, x.part_number, x.status, x.hp_gain, x.tq_gain]));
+  if (key === buildKey) return;
+  buildKey = key;
+  const list = $('bld-list'); list.textContent = '';
+  if (!parts.length) { const e = document.createElement('p'); e.className = 'empty'; e.textContent = 'No parts yet.'; list.appendChild(e); return; }
+  ['installed_engine', 'installed_truck', 'on_hand', 'ordered'].forEach(st => {
+    const grp = parts.filter(x => x.status === st);
+    if (!grp.length) return;
+    const h = document.createElement('div'); h.className = 'build-group'; h.textContent = `${PART_WORD[st]} (${grp.length})`; list.appendChild(h);
+    grp.forEach(x => {
+      const row = document.createElement('div'); row.className = 'part';
+      const main = document.createElement('div'); main.className = 'main';
+      const b = document.createElement('b'); b.textContent = x.name || 'Unnamed part';
+      const s = document.createElement('span');
+      const gain = num(x.hp_gain) > 0 ? `+${x.hp_gain} hp, +${num(x.tq_gain) || 0} lb-ft` : 'No power gain';
+      s.textContent = [x.part_number, gain].filter(Boolean).join(' · ');
+      main.append(b, s);
+      const stBtn = document.createElement('button'); stBtn.type = 'button'; stBtn.className = 'btn';
+      stBtn.textContent = PART_WORD[x.status] || 'Status';
+      stBtn.setAttribute('aria-label', `${x.name}: ${PART_WORD[x.status] || x.status}. Tap to mark ${PART_WORD[PART_STEPS[(PART_STEPS.indexOf(x.status) + 1) % PART_STEPS.length]]}`);
+      stBtn.addEventListener('click', () => buildPost('/build/part/update', {id: x.id, status: PART_STEPS[(PART_STEPS.indexOf(x.status) + 1) % PART_STEPS.length]}));
+      const rm = document.createElement('button'); rm.type = 'button'; rm.className = 'btn danger'; rm.textContent = 'Remove';
+      rm.addEventListener('click', () => {
+        // Two taps: the first asks, the second removes.
+        if (removeArmed !== x.id) {
+          removeArmed = x.id; rm.textContent = 'Tap again to remove';
+          clearTimeout(removeTimer); removeTimer = setTimeout(() => { removeArmed = null; rm.textContent = 'Remove'; }, 4000);
+          return;
+        }
+        removeArmed = null; buildPost('/build/part/remove', {id: x.id});
+      });
+      row.append(main, stBtn, rm); list.appendChild(row);
+    });
+  });
+}
+async function buildPost(path, body) {
+  try {
+    const r = await fetch(path, {method: 'POST', headers: csrfHeaders(), body: JSON.stringify(body)});
+    const j = await r.json();
+    if (!r.ok || j.error) { toast(typeof j.error === 'string' ? j.error : 'Archer didn\'t save that.'); return false; }
+    if (Array.isArray(j.parts)) renderBuild(j.parts);
+    return true;
+  } catch (e) { toast('Can\'t reach Archer.'); return false; }
+}
+$('bld-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const name = $('bld-name').value.trim();
+  if (!name) { $('bld-msg').textContent = 'Give the part a name.'; return; }
+  const ok = await buildPost('/build/part/add', {
+    name, part_number: $('bld-pn').value.trim(), description: '', category: 'other', cost: 0,
+    status: $('bld-status').value, hp_gain: parseFloat($('bld-hp').value) || 0, tq_gain: parseFloat($('bld-tq').value) || 0,
+  });
+  if (ok) { $('bld-msg').textContent = `Added ${name}.`; $('bld-form').reset(); }
+});
+
+// ── Launch (drag timer) ──
+const STAGE_WORD = {idle: 'Not staged', staged: 'Staged', launch: 'Launching', running: 'Timing the run', done: 'Run finished'};
+function renderLaunch() {
+  if (!d) return;
+  const stg = d.drag_stage || 'idle';
+  $('launch-stage').textContent = STAGE_WORD[stg] || 'Not staged';
+  const btn = $('launch-btn');
+  btn.disabled = stg === 'running' || stg === 'launch';
+  btn.textContent = stg === 'staged' ? 'Launch' : btn.disabled ? 'Timing' : 'Stage';
+  $('launch-help').textContent = stg === 'staged' ? 'Launch starts the clock. Go when it\'s clear.' : 'Stage when you\'re lined up, then launch.';
+  $('lc-best-et').textContent = num(d.drag_best_et) ? `${num(d.drag_best_et).toFixed(2)} s` : '-';
+  $('lc-best-mph').textContent = num(d.drag_best_mph) ? `${Math.round(d.drag_best_mph)} mph` : '-';
+  $('lc-best-060').textContent = num(d.best_060) > 0 ? `${num(d.best_060).toFixed(2)} s` : '-';
+  const run = d.drag_last_run, body = $('lc-splits');
+  const key = JSON.stringify(run || null);
+  if (body.dataset.key === key) return;
+  body.dataset.key = key; body.textContent = '';
+  $('lc-last-date').textContent = run && run.date ? String(run.date) : '';
+  if (!run) { const tr = document.createElement('tr'), td = document.createElement('td'); td.className = 'empty'; td.textContent = 'No runs yet.'; tr.appendChild(td); body.appendChild(tr); return; }
+  const sp = run.splits || {};
+  [['60ft', '60 ft'], ['330ft', '330 ft'], ['660ft', 'Eighth mile'], ['1000ft', '1,000 ft'], ['1320ft', 'Quarter mile']].forEach(([k, label]) => {
+    if (num(sp[k]) == null) return;
+    const tr = document.createElement('tr'), a = document.createElement('td'), b = document.createElement('td');
+    a.textContent = label; b.className = 'num'; b.textContent = `${num(sp[k]).toFixed(2)} s`; tr.append(a, b); body.appendChild(tr);
+  });
+  const tr = document.createElement('tr'), a = document.createElement('td'), b = document.createElement('td');
+  a.textContent = 'Time and trap speed'; b.className = 'num';
+  b.textContent = `${num(run.et) != null ? num(run.et).toFixed(2) + ' s' : '-'} at ${num(run.mph) != null ? Math.round(run.mph) + ' mph' : '-'}`;
+  tr.append(a, b); body.appendChild(tr);
+}
+$('launch-btn').addEventListener('click', async () => {
+  const staged = d && d.drag_stage === 'staged';
+  try {
+    const r = await fetch(staged ? '/drag/launch' : '/drag/stage', {method: 'POST', headers: csrfHeaders()});
+    const j = await r.json();
+    if (d) d.drag_stage = j.stage || d.drag_stage;
+    if (staged) toast(typeof j.msg === 'string' ? j.msg : 'Launched.');
+  } catch (e) { toast('Can\'t reach Archer.'); }
+  renderLaunch();
+});
+
+// ── Show mode ──
+document.querySelectorAll('#show-grid button').forEach(b => b.addEventListener('click', async () => {
+  document.querySelectorAll('#show-grid button').forEach(x => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
+  $('show-msg').textContent = `${b.textContent} mode on.`;
+  try {
+    const r = await fetch('/voice_command', {method: 'POST', headers: csrfHeaders(), body: JSON.stringify({command: b.dataset.mode.toLowerCase()})});
+    const j = await r.json();
+    if (typeof j.response === 'string' && j.response) $('show-msg').textContent = j.response;
+  } catch (e) { $('show-msg').textContent = 'Can\'t reach Archer.'; }
+}));
+
+// ── Voice ──
+const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, listening = false;
+function speak(text) {
+  if (!window.speechSynthesis || !text) return;
+  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.rate = 1.05; speechSynthesis.speak(u); } catch (e) {}
+}
+function openVoice(listen) {
+  $('voice').hidden = false; $('voice-reply').textContent = '';
+  if (listen && Rec) startListening(); else $('voice-input').focus();
+}
+function closeVoice() { stopListening(); $('voice').hidden = true; $('voice-btn').focus(); }
+function startListening() {
+  if (!Rec) return;
+  if (!rec) {
+    rec = new Rec(); rec.lang = 'en-US'; rec.interimResults = false; rec.maxAlternatives = 1;
+    rec.onresult = e => { const t = e.results[0][0].transcript; $('voice-input').value = t; runCommand(t); };
+    rec.onend = () => { listening = false; $('voice-mic').textContent = 'Speak'; $('voice-mic').classList.remove('listening'); };
+    rec.onerror = () => { $('voice-reply').textContent = 'Didn\'t catch that. Try again or type it.'; };
+  }
+  try { rec.start(); listening = true; $('voice-mic').textContent = 'Listening, tap to stop'; $('voice-mic').classList.add('listening'); } catch (e) {}
+}
+function stopListening() { if (rec && listening) { try { rec.stop(); } catch (e) {} } }
+function answer(text) { $('voice-reply').textContent = text; speak(text); }
+
+const SCREEN_WORDS = {drive: 'drive', dash: 'drive', map: 'map', music: 'music', camera: 'cams', cameras: 'cams', cams: 'cams', truck: 'truck', health: 'truck', trip: 'trip', build: 'build', launch: 'launch', show: 'show'};
+async function runCommand(raw) {
+  const cmd = String(raw || '').trim().toLowerCase().replace(/[.!?]+$/, '');
+  if (!cmd) return;
+  $('voice-input').value = '';
+  let m = cmd.match(/^(?:directions to|navigate to|take me to|get me to|route to|go to)\s+(.+)/);
+  if (m) { answer(`Looking up ${m[1]}.`); answer(await startTrip(m[1])); return; }
+  if (/^(stop|end|cancel) (nav|navigation|trip|directions)$/.test(cmd)) { if (trip) { endTrip(); answer('Trip ended.'); } else answer('There\'s no trip running.'); return; }
+  m = cmd.match(/^(?:show|open)(?: the| me)? (\w+)/);
+  if (m && SCREEN_WORDS[m[1]]) {
+    const n = SCREEN_WORDS[m[1]];
+    if (moving && LOCKED.includes(n)) { answer(`${lockedWord(n)} when you're stopped.`); return; }
+    show(n); answer('Done.'); return;
+  }
+  if (/^(play|resume)( music)?$/.test(cmd)) { spotify('play'); answer('Playing.'); return; }
+  if (/^(pause|stop)( music)?$/.test(cmd)) { spotify('pause'); answer('Paused.'); return; }
+  if (/^(next|skip)( song| track)?$/.test(cmd)) { spotify('next'); answer('Next song.'); return; }
+  if (/^(previous|last|back)( song| track)?$/.test(cmd)) { spotify('prev'); answer('Previous song.'); return; }
+  if (/^volume (up|down)$/.test(cmd)) {
+    const v = Math.max(0, Math.min(100, (parseInt($('volume').value, 10) || 50) + (cmd.endsWith('up') ? 15 : -15)));
+    $('volume').value = v; spotify('volume', {volume: v}); answer(`Volume ${v}.`); return;
+  }
+  if (/^(status|how'?s the truck|how is the truck)/.test(cmd)) {
+    const settled = engineSettled(target.rpm);
+    const worst = DRIVE_VITALS.concat('oilTemp').map(k => ({k, j: judge(k, settled)})).filter(x => RANK[x.j.state]).sort((a, b) => RANK[b.j.state] - RANK[a.j.state])[0];
+    if (offline) answer('Archer isn\'t getting data from the truck right now.');
+    else if (worst) answer(worst.j.alert || `${READINGS[worst.k].name} is ${worst.j.word.toLowerCase()}.`);
+    else answer(`Everything is normal. Coolant ${value.coolant != null ? Math.round(value.coolant) + ' degrees' : 'has no reading'}, battery ${value.battery != null ? value.battery.toFixed(1) + ' volts' : 'has no reading'}.`);
+    return;
+  }
+  // Anything else goes to Archer on the Pi.
+  $('voice-reply').textContent = 'Asking Archer';
+  try {
+    const r = await fetch('/voice_command', {method: 'POST', headers: csrfHeaders(), body: JSON.stringify({command: cmd})});
+    const j = await r.json();
+    answer(typeof j.response === 'string' && j.response ? j.response : 'Archer had nothing to say to that.');
+  } catch (e) { answer('Can\'t reach Archer.'); }
+}
+$('voice-btn').addEventListener('click', () => ($('voice').hidden ? openVoice(true) : closeVoice()));
+$('voice-close').addEventListener('click', closeVoice);
+$('voice-mic').addEventListener('click', () => (listening ? stopListening() : startListening()));
+if (!Rec) { $('voice-mic').hidden = true; }
+$('voice-form').addEventListener('submit', e => { e.preventDefault(); runCommand($('voice-input').value); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('voice').hidden) closeVoice(); });
+
+// Pick a saved trip back up after a reload.
+try {
+  const t = JSON.parse(localStorage.getItem(TRIP_KEY) || 'null');
+  if (t && Array.isArray(t.steps) && t.steps.length && Date.now() - (t.savedAt || 0) < TRIP_KEEP_MS) { trip = t; startGps(); }
+} catch (e) {}
+renderTrip2();
+
 // ── Clock ──
 function tickClock() { $('clock').textContent = fmtTime(new Date()); if (offline) renderLink(); }
 
@@ -1058,7 +1766,7 @@ setTheme(['dark', 'day', 'red'].includes(savedTheme) ? savedTheme : 'dark');
 let savedScreen = 'drive';
 try { savedScreen = sessionStorage.getItem('archer_v2_screen') || 'drive'; } catch (e) {}
 DRIVE_VITALS.forEach(vitalNode); vitalNode('oilTemp').hidden = true;
-show(['drive', 'truck', 'trip', 'music'].includes(savedScreen) ? savedScreen : 'drive');
+show(['drive', 'map', 'music', 'cams', 'truck', 'trip', 'build', 'launch', 'show'].includes(savedScreen) ? savedScreen : 'drive');
 tickClock(); setInterval(tickClock, 1000);
 poll(); setInterval(poll, 1000);
 pollSpotify(); setInterval(pollSpotify, 4000);
