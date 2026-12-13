@@ -55,4 +55,6 @@ jobs:
           # ZenRows: paid service (~$49/month) for maximum coverage.
           SCRAPERAPI_KEY: ${{ secrets.SCRAPERAPI_KEY }}
           ZENROWS_API_KEY: ${{ secrets.ZENROWS_API_KEY }}
-        run: python check_prices.py
+        run: |
+          python fix_tracker_2026_12_13.py
+          python check_prices.py
