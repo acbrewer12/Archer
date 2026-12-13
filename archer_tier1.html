@@ -832,6 +832,16 @@ body.night .cl-tach-bar i.redline { background:#2a0703; }
 .cl-tach-bar i.caution.peak:not(.on) { background:var(--yellow); opacity:.5; }
 .cl-tach-bar i.redline.peak:not(.on) { background:var(--red); opacity:.5; }
 body.cl-moving #screen-drive .cl-foot, body.cl-moving #gps-prompt { display:none !important; }
+/* Round 4 (what owners of other OBD apps and gauges asked for) */
+.cl-g-norm { color:var(--text2); white-space:nowrap; }
+#screen-drive .cl-g-ends { gap:6px; }
+.cl-alert { margin:6px 8px 0; border:0; font-family:inherit; text-align:left; cursor:pointer; }
+.cl-alert[hidden] { display:none; }
+.cl-alert b { margin-left:auto; flex:none; font-size:15px; font-weight:600; color:var(--text2); }
+body.cl-moving #screen-drive .cl-g-val { font-size:38px; }
+body.cl-moving #screen-drive .cl-g-name { font-size:16px; }
+body.cl-moving #screen-drive .cl-g-norm { visibility:hidden; }
+body.cl-moving #screen-drive .cl-status { font-size:20px; }
 
 .cl-facts { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; background:var(--bg2); border-radius:10px; padding:12px 14px; }
 .cl-fact { display:flex; flex-direction:column; gap:2px; min-width:0; }
@@ -1008,6 +1018,9 @@ body.cl-moving #screen-drive .cl-foot, body.cl-moving #gps-prompt { display:none
     <div class="tab" onclick="setTab('sys')">System</div>
   </div>
 
+  <!-- Shown above every tab except Drive when a reading needs a look. Tap opens Drive. -->
+  <button type="button" class="cl-status cl-alert" id="cl-alert" data-state="ok" role="status" hidden onclick="setTab('drive')"><i aria-hidden="true"></i><span id="cl-alert-text"></span><b>Drive</b></button>
+
   <!-- Degraded / offline mode banner — hidden when all systems nominal -->
   <div id="degraded-banner" style="display:none;background:#1a0500;border:1px solid #cc3300;border-radius:4px;padding:5px 10px;margin:4px 6px;font-family:'IBM Plex Mono',monospace;font-size:10px;color:#ff6600;letter-spacing:1px;text-align:center"></div>
 
@@ -1046,22 +1059,22 @@ body.cl-moving #screen-drive .cl-foot, body.cl-moving #gps-prompt { display:none
         <div class="cl-g" id="cl-g-coolant" data-state="ok">
           <div class="cl-g-head"><span class="cl-g-name">Coolant</span><span class="cl-g-val" id="dr-coolant-big">190°F</span></div>
           <div class="cl-g-track"><span class="cl-g-band" style="left:37.5%;width:37.5%"></span><span class="cl-g-peak" id="cl-p-coolant"></span><span class="cl-g-needle" id="cl-n-coolant" style="left:50%"></span></div>
-          <div class="cl-g-ends"><span>100</span><span>260°F</span></div>
+          <div class="cl-g-ends"><span>100</span><span class="cl-g-norm">Normal 160–210</span><span>260°F</span></div>
         </div>
         <div class="cl-g" id="cl-g-oilpsi" data-state="ok">
           <div class="cl-g-head"><span class="cl-g-name">Oil pressure</span><span class="cl-g-val" id="cl-v-oilpsi">45 psi</span></div>
           <div class="cl-g-track"><span class="cl-g-band" style="left:25.0%;width:56.2%"></span><span class="cl-g-peak" id="cl-p-oilpsi"></span><span class="cl-g-needle" id="cl-n-oilpsi" style="left:50%"></span></div>
-          <div class="cl-g-ends"><span>0</span><span>80 psi</span></div>
+          <div class="cl-g-ends"><span>0</span><span class="cl-g-norm">Normal above 20</span><span>80 psi</span></div>
         </div>
         <div class="cl-g" id="cl-g-trans" data-state="ok">
           <div class="cl-g-head"><span class="cl-g-name">Trans</span><span class="cl-g-val" id="cl-v-trans">160°F</span></div>
           <div class="cl-g-track"><span class="cl-g-band" style="left:27.8%;width:38.9%"></span><span class="cl-g-peak" id="cl-p-trans"></span><span class="cl-g-needle" id="cl-n-trans" style="left:50%"></span></div>
-          <div class="cl-g-ends"><span>100</span><span>280°F</span></div>
+          <div class="cl-g-ends"><span>100</span><span class="cl-g-norm">Normal 150–220</span><span>280°F</span></div>
         </div>
         <div class="cl-g" id="cl-g-bat" data-state="ok">
           <div class="cl-g-head"><span class="cl-g-name">Volts</span><span class="cl-g-val" id="dr-bat">14.2V</span></div>
           <div class="cl-g-track"><span class="cl-g-band" style="left:50.0%;width:30.0%"></span><span class="cl-g-peak" id="cl-p-bat"></span><span class="cl-g-needle" id="cl-n-bat" style="left:50%"></span></div>
-          <div class="cl-g-ends"><span>10</span><span>16 V</span></div>
+          <div class="cl-g-ends"><span>10</span><span class="cl-g-norm">Normal above 13</span><span>16 V</span></div>
         </div>
       </section>
 
@@ -3165,7 +3178,15 @@ var CL_GAUGES = [
   ['trans',   'Trans temp',   100, 280, 150, true ],
   ['bat',     'Volts',        10,  16,  null, false]
 ];
-var clPeak = { rpm: 0 }, clRunSince = 0, clMoving = false;
+var clPeak = { rpm: 0 }, clRunSince = 0, clMoving = false, clPeakSince = null;
+function clClock(t) { return t.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }
+// How old the frozen readings are, in plain words
+function clAge(t, now) {
+  const s = Math.max(0, Math.round((now - t) / 1000));
+  if (s < 60) return s + ' s ago';
+  if (s < 3600) return Math.floor(s / 60) + ' min ago';
+  return 'at ' + clClock(t);
+}
 function clVal(key) {
   return key === 'coolant' ? liveData.coolant : key === 'oilpsi' ? liveData.oilPsi
        : key === 'trans' ? liveData.transTemp : liveData.battery;
@@ -3193,6 +3214,8 @@ function updateCluster() {
   const running = liveData.rpm > 400;
   if (!running || offline) clRunSince = 0; else if (!clRunSince) clRunSince = now;
   const record = running && !offline && now - clRunSince > 3000;
+  if (record && !clPeakSince) clPeakSince = new Date(now);
+  const since = clPeakSince ? ' since ' + clClock(clPeakSince) : '';
 
   const bar = document.getElementById('cl-tach-bar');
   if (record && liveData.rpm > clPeak.rpm) clPeak.rpm = liveData.rpm;
@@ -3204,7 +3227,7 @@ function updateCluster() {
       bar.children[i].classList.toggle('peak', clPeak.rpm > 0 && i === pk);
     }
   }
-  set('cl-tach-peak', clPeak.rpm > 0 ? 'peak ' + (Math.round(clPeak.rpm / 100) * 100).toLocaleString('en-US') : '');
+  set('cl-tach-peak', clPeak.rpm > 0 ? 'Peak ' + (Math.round(clPeak.rpm / 100) * 100).toLocaleString('en-US') + since : '');
 
   const strip = document.getElementById('cl-gear-strip');
   if (strip) for (const g of strip.children) g.classList.toggle('on', String(liveData.gear) === g.textContent);
@@ -3214,7 +3237,9 @@ function updateCluster() {
 
   const rank = { alarm: 3, caution: 2, cold: 1 };
   const issues = [];
-  for (const [key, label, lo, hi, , isMax] of CL_GAUGES) {
+  const warmTo = {};
+  for (const [key, label, lo, hi, band, isMax] of CL_GAUGES) {
+    warmTo[key] = band;
     const v = clVal(key);
     clNeedle(key, v, lo, hi);
     const st = clStateFor(key, v, running);
@@ -3228,24 +3253,38 @@ function updateCluster() {
     if (pm && clPeak[key] != null) {
       pm.style.left = (Math.min(1, Math.max(0, (clPeak[key] - lo) / (hi - lo))) * 100).toFixed(1) + '%';
       pm.classList.add('on');
-      pm.title = (isMax ? 'Highest ' : 'Lowest ') + 'this drive: ' + clFmt(key, clPeak[key]);
+      pm.title = (isMax ? 'Highest' : 'Lowest') + since + ': ' + clFmt(key, clPeak[key]);
     }
   }
 
   // One line that always says what matters most, in the same place
   let st = 'ok', text = 'All readings normal';
-  if (offline) { st = 'offline'; text = 'No link to the truck. Last readings shown.'; }
+  const lastAt = typeof _lastLiveAt !== 'undefined' ? _lastLiveAt : null;
+  if (offline) {
+    st = 'offline';
+    text = lastAt ? 'No link to the truck. Last reading ' + clAge(lastAt, now) + '.' : 'No link to the truck yet.';
+    const sub = document.getElementById('pi-offline-sub');
+    if (sub && lastAt) sub.textContent = 'Showing readings from ' + clClock(lastAt) + ', ' + clAge(lastAt, now) + '.';
+  }
   else if (issues.length) {
     issues.sort((a, b) => rank[b.st] - rank[a.st]);
     const top = issues[0];
     st = top.st;
     text = CL_SAY[top.key][top.st] + ', ' + clFmt(top.key, top.v);
+    if (top.st === 'cold' && warmTo[top.key] != null) text += ' of ' + clFmt(top.key, warmTo[top.key]);
     const more = issues.filter(i => i.st !== 'cold').length - (top.st === 'cold' ? 0 : 1);
     if (more > 0) text += ' and ' + more + ' more';
   }
   const sl = document.getElementById('cl-status');
   if (sl && sl.dataset.state !== st) sl.dataset.state = st;
   set('cl-status-text', text);
+  // Same line above the other tabs, for caution and alarm only
+  const al = document.getElementById('cl-alert');
+  if (al) {
+    const show = !offline && (st === 'caution' || st === 'alarm') && typeof currentTab !== 'undefined' && currentTab !== 'drive';
+    if (al.hidden === show) al.hidden = !show;
+    if (show) { if (al.dataset.state !== st) al.dataset.state = st; set('cl-alert-text', text); }
+  }
 
   // Above 10 mph the drive screen drops its secondary rows (score, weather).
   // A little hysteresis keeps it from flickering around 10.
