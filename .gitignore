@@ -18,3 +18,6 @@ fcm_tokens.json
 mac_whitelist.json
 *.keystore
 roku/config/token.txt
+
+# Offline map (scripts/get_offline_map.sh puts it here)
+maps/

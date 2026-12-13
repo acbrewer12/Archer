@@ -897,6 +897,39 @@ body.cl-moving #screen-drive .cl-status { font-size:20px; }
   .mode-btn { padding:6px 7px; }
   #screen-drive { padding:12px 14px 14px; gap:16px; }
 }
+/* ── Map: the stored Missouri map, the truck, the trip, marked hazards ── */
+#screen-map { padding:14px 16px 16px; gap:12px; }
+.mp-head { display:flex; align-items:baseline; justify-content:space-between; gap:12px; }
+.mp-title { margin:0; font:600 22px var(--font); color:var(--text); }
+.mp-where { font-size:15px; color:var(--text2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
+.mp-frame { position:relative; height:min(58vh, 520px); min-height:260px; border-radius:10px; overflow:hidden; background:var(--bg2); }
+.mp-canvas { position:absolute; inset:0; background:var(--bg2); }
+.mp-canvas .leaflet-container { background:var(--bg2); }
+.mp-note { position:absolute; left:14px; right:14px; top:50%; transform:translateY(-50%); margin:0; font-size:17px; line-height:1.4; color:var(--text2); text-align:center; z-index:500; pointer-events:none; }
+.mp-note.mp-note-corner { top:auto; bottom:12px; transform:none; font-size:14px; background:var(--bg); padding:8px 10px; border-radius:8px; text-align:left; }
+.mp-center { position:absolute; right:10px; bottom:10px; z-index:600; border:0; border-radius:8px; background:var(--text); color:var(--bg); font:600 15px var(--font); padding:10px 14px; cursor:pointer; }
+.mp-gps { margin:0; font-size:15px; color:var(--text2); }
+.mp-gps.mp-stale { color:var(--yellow); }
+.mp-h { margin:0; font:600 15px var(--font); color:var(--label); }
+.mp-trip, .mp-haz { background:var(--bg2); border-radius:10px; padding:12px 14px; display:flex; flex-direction:column; gap:6px; }
+.mp-trip-dest { margin:0; font:600 20px var(--font); color:var(--text); }
+.mp-trip-next { margin:0; font-size:17px; color:var(--text); }
+.mp-trip-saved { margin:0; font-size:14px; color:var(--text3); }
+.mp-haz-head { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.mp-btn { border:0; border-radius:8px; background:var(--border2); color:var(--text); font:600 15px var(--font); padding:10px 14px; cursor:pointer; }
+.mp-btn:focus-visible, .mp-center:focus-visible { outline:2px solid var(--text2); outline-offset:2px; }
+.mp-haz-pick { display:flex; flex-wrap:wrap; gap:6px; }
+.mp-haz-list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; }
+.mp-haz-list li { display:flex; align-items:center; gap:10px; padding:8px 0; font-size:16px; color:var(--text); }
+.mp-haz-list li + li { border-top:1px solid var(--border); }
+.mp-haz-dot { width:10px; height:10px; border-radius:50%; flex-shrink:0; }
+.mp-haz-list .mp-haz-meta { color:var(--text3); font-size:14px; margin-left:auto; white-space:nowrap; }
+.mp-haz-list .mp-empty { color:var(--text3); }
+.mp-haz-x { border:0; background:none; color:var(--text3); font:600 14px var(--font); padding:6px 8px; cursor:pointer; }
+.mp-canvas .leaflet-control-attribution { background:rgba(0,0,0,.7); color:var(--text3); font-size:10px !important; }
+.mp-canvas .leaflet-control-attribution a { color:var(--text2); }
+.mp-canvas .leaflet-control-zoom a { background:var(--bg3); color:var(--text); border-color:var(--border2); }
+body.night .mp-canvas .leaflet-tile-pane { filter:grayscale(1) sepia(1) hue-rotate(-40deg) saturate(4) brightness(.55); }
 @media (prefers-reduced-motion: reduce) {
   .screen.active { animation:none; }
   .cl-g-needle, .cl-boost-track #dr-boost-bar { transition:none; }
@@ -1610,33 +1643,35 @@ body.cl-moving #screen-drive .cl-status { font-size:20px; }
     </div>
 
     <!-- ══════════ MAP ══════════ -->
+    <!-- A real map, read from the Missouri file stored on the Pi, so it
+         keeps drawing with no signal. Locked above 10 mph like before. -->
     <div class="screen" id="screen-map">
-      <div class="map-area">
-        <div class="map-grid"></div>
-        <div class="map-you"></div>
-        <div id="map-hazard-markers"></div>
-        <!-- Geofence ring -->
-        <div style="position:absolute;top:50%;left:50%;width:60px;height:60px;border-radius:50%;border:1px dashed var(--red);transform:translate(-50%,-50%);opacity:0.3"></div>
-        <div id="map-loc-label" style="position:absolute;bottom:6px;left:8px;font-size:7px;color:var(--text2);font-family:'IBM Plex Mono',monospace;letter-spacing:1px;background:rgba(0,0,0,0.7);padding:2px 5px;border-radius:2px">--</div>
-        <button onclick="mapAddHazard()" style="position:absolute;top:6px;right:6px;background:#0a0000;border:1px solid #440000;border-radius:3px;color:#cc0000;font-size:9px;padding:3px 7px;cursor:pointer;font-family:'IBM Plex Mono',monospace;letter-spacing:1px;z-index:5">+ HAZARD</button>
+      <div class="mp-head">
+        <h2 class="mp-title">Map</h2>
+        <span class="mp-where" id="map-loc-label">--</span>
       </div>
+      <div class="mp-frame">
+        <div class="mp-canvas" id="map-canvas" role="region" aria-label="Map"></div>
+        <p class="mp-note" id="map-note" hidden></p>
+        <button type="button" class="mp-center" id="map-center" onclick="mapFollow(true)" hidden>Center on truck</button>
+      </div>
+      <p class="mp-gps" id="map-gps">Waiting for a GPS fix.</p>
 
-      <!-- Legend -->
-      <div style="display:flex;flex-wrap:wrap;gap:8px;font-size:7px;color:var(--label);font-family:'IBM Plex Mono',monospace;padding:3px 2px;border-bottom:1px solid #111;margin-bottom:4px">
-        <span>🔴 YOU</span>
-        <span style="color:var(--yellow)">● SPEED TRAP</span>
-        <span style="color:var(--orange)">● POTHOLE</span>
-        <span style="color:var(--blue)">● CAMERA</span>
-        <span style="color:#cc44ff">● ACCIDENT</span>
-        <span style="color:#00cc44">● POLICE</span>
-      </div>
+      <section class="mp-trip" id="map-trip" hidden>
+        <h3 class="mp-h">Trip</h3>
+        <p class="mp-trip-dest" id="map-trip-dest">--</p>
+        <p class="mp-trip-next" id="map-trip-next">--</p>
+        <p class="mp-trip-saved" id="map-trip-saved"></p>
+      </section>
 
-      <!-- Hazard List (dynamic) -->
-      <div id="map-hazard-list" style="display:flex;flex-direction:column;gap:3px">
-        <div class="hazard-item"><span class="haz-type">⚠ SPEED TRAP</span><span class="haz-dist">0.4 mi</span><span style="font-size:8px;color:#555;margin-left:4px">15 min ago</span><span class="haz-badge haz-hi">HIGH</span></div>
-        <div class="hazard-item"><span class="haz-type">🕳 POTHOLE</span><span class="haz-dist">0.7 mi</span><span style="font-size:8px;color:#555;margin-left:4px">42 min ago</span><span class="haz-badge haz-med">MED</span></div>
-        <div class="hazard-item"><span class="haz-type">📷 CAMERA</span><span class="haz-dist">1.2 mi</span><span style="font-size:8px;color:#555;margin-left:4px">2 hr ago</span><span class="haz-badge haz-hi">HIGH</span></div>
-      </div>
+      <section class="mp-haz">
+        <div class="mp-haz-head">
+          <h3 class="mp-h">Hazards you marked</h3>
+          <button type="button" class="mp-btn" onclick="mapAddHazard()">Mark a hazard here</button>
+        </div>
+        <div class="mp-haz-pick" id="map-haz-pick" hidden></div>
+        <ul class="mp-haz-list" id="map-hazard-list"><li class="mp-empty">No hazards marked.</li></ul>
+      </section>
     </div>
 
     <!-- ══════════ CAMS ══════════ -->
@@ -2031,6 +2066,7 @@ function setTab(name) {
   navSync(name);
   if (name === 'graphs') drawAllGraphs();
   if (name === 'music') refreshMusicTab();
+  if (name === 'map') mapOpen();
   updateParkedContent();
 }
 
@@ -2315,7 +2351,7 @@ function stopListening() {
 
 // ─── VOICE COMMANDS ───
 // ─── NAVIGATION ───
-let navState = { active:false, steps:[], stepIdx:0, destination:'', totalMiles:0, totalMin:0, distToNext:0, currentLat:0, currentLon:0, destLat:0, destLon:0, announced:false };
+let navState = { active:false, steps:[], stepIdx:0, destination:'', totalMiles:0, totalMin:0, distToNext:0, currentLat:0, currentLon:0, destLat:0, destLon:0, announced:false, route:[], offline:false };
 let navWatchId = null;
 
 function navArrow(maneuver, modifier) {
@@ -2367,6 +2403,7 @@ function updateNavHUD() {
 function onGPSUpdate(pos) {
   navState.currentLat = pos.coords.latitude;
   navState.currentLon = pos.coords.longitude;
+  mapNoteFix(navState.currentLat, navState.currentLon);
   if (!navState.active || !navState.steps.length) return;
   const step = navState.steps[navState.stepIdx];
   if (!step) return;
@@ -2379,6 +2416,8 @@ function onGPSUpdate(pos) {
   if (dist < 35 && navState.stepIdx < navState.steps.length - 1) {
     navState.stepIdx++;
     navState.announced = false;
+    const saved = navLoadTrip();
+    if (saved && saved.active) { saved.stepIdx = navState.stepIdx; navSaveTrip(saved); }
   }
   if (navState.stepIdx === navState.steps.length - 1 && dist < 40) {
     speakText(`Arrived at ${navState.destination}.`);
@@ -2386,14 +2425,40 @@ function onGPSUpdate(pos) {
     stopNavigation(); return;
   }
   updateNavHUD();
+  if (currentTab === 'map') { mapDrawRoute(); mapUpdateTrip(); }
 }
 
 function stopNavigation() {
   navState.active = false;
+  // The trip stays stored so the same place can be routed again with no signal; it is just no longer resumed.
+  const saved = navLoadTrip();
+  if (saved) { saved.active = false; navSaveTrip(saved); }
+  mapDrawRoute(); mapUpdateTrip();
   if (navWatchId) { navigator.geolocation.clearWatch(navWatchId); navWatchId = null; }
   document.getElementById('nav-hud').style.display = 'none';
   setArcherMsg('Navigation ended.');
   speakText('Navigation ended.');
+}
+
+// Puts a trip (fresh from Archer or saved earlier) on the HUD and the map.
+function navBegin(d, opts) {
+  const destName = d.destination || opts.query;
+  const steps = d.steps || [];
+  const idx = Math.min(opts.stepIdx || 0, Math.max(steps.length - 1, 0));
+  navState = { active:true, steps, stepIdx:idx, destination:destName,
+               totalMiles:d.total_distance_mi||0, totalMin:d.total_duration_min||0,
+               distToNext:steps[idx] ? steps[idx].distance : 0,
+               currentLat:opts.lat||0, currentLon:opts.lon||0,
+               destLat:parseFloat(d.dest_lat), destLon:parseFloat(d.dest_lon), announced:false,
+               route:Array.isArray(d.route) ? d.route : [], offline:!!opts.offline };
+  document.getElementById('nav-hud').style.display = 'flex';
+  updateNavHUD();
+  mapDrawRoute(); mapUpdateTrip();
+  if (navWatchId) navigator.geolocation.clearWatch(navWatchId);
+  navWatchId = navigator.geolocation
+    ? navigator.geolocation.watchPosition(onGPSUpdate, null, {enableHighAccuracy:true, maximumAge:2000})
+    : null;
+  return destName;
 }
 
 async function startNavigation(dest) {
@@ -2403,31 +2468,62 @@ async function startNavigation(dest) {
     const pos = await new Promise((res, rej) => navigator.geolocation.getCurrentPosition(res, rej, {timeout:6000, enableHighAccuracy:true}));
     lat = pos.coords.latitude; lon = pos.coords.longitude;
   } catch(e) { console.warn('GPS unavailable:', e.message); }
+  let d = null, failed = '';
   try {
     const url = `${T1BASE}/navigate?dest=${encodeURIComponent(dest)}${lat ? '&lat='+lat+'&lon='+lon : ''}`;
     const r = await fetch(url);
-    const d = await r.json();
-    if (d.error) { setArcherMsg(d.error); speakText(d.error); return; }
-    const destName = d.destination || dest;
-    navState = { active:true, steps:d.steps||[], stepIdx:0, destination:destName,
-                 totalMiles:d.total_distance_mi||0, totalMin:d.total_duration_min||0,
-                 distToNext:d.steps&&d.steps[0]?d.steps[0].distance:0,
-                 currentLat:lat||0, currentLon:lon||0,
-                 destLat:parseFloat(d.dest_lat), destLon:parseFloat(d.dest_lon), announced:false };
-    document.getElementById('nav-hud').style.display = 'flex';
-    updateNavHUD();
-    const first = d.steps[0];
-    const intro = `Navigation started. ${d.total_distance_mi} miles to ${destName.split(',')[0]}.${first ? ' ' + navInstruction(first) : ''}`;
-    setArcherMsg(intro); speakText(intro);
-    fetch(T1BASE+'/voice_command', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({command:'navigate to '+dest, log_only:true})}).catch(()=>{});
-    if (lat) navWatchId = navigator.geolocation.watchPosition(onGPSUpdate, null, {enableHighAccuracy:true, maximumAge:2000});
+    d = await r.json();
+    if (d.error) failed = d.error;
+    else if (!d.steps || !d.steps.length) failed = "Can't get directions right now.";
   } catch(e) {
-    const msg = `Nav error: ${e.message || e}`;
-    setArcherMsg(msg);
-    speakText("Can't get directions right now.");
+    failed = `Nav error: ${e.message || e}`;
     console.error('[NAV]', e);
-    fetch(T1BASE+'/voice_command', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({command:'[NAV ERROR] '+msg, log_only:true})}).catch(()=>{});
   }
+  if (failed) {
+    // No signal or no route: use the directions saved for this same place, if any.
+    const saved = navLoadTrip();
+    if (navTripMatches(saved, dest)) {
+      const name = navBegin(saved, { query:dest, lat, lon, offline:true });
+      saved.active = true; saved.stepIdx = 0; navSaveTrip(saved);
+      const msg = `No signal for new directions. Using the ones saved for ${name.split(',')[0]}.`;
+      setArcherMsg(msg); speakText(msg);
+      return;
+    }
+    setArcherMsg(failed);
+    speakText(d && d.error ? d.error : "Can't get directions right now.");
+    fetch(T1BASE+'/voice_command', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({command:'[NAV ERROR] '+failed, log_only:true})}).catch(()=>{});
+    return;
+  }
+  const destName = navBegin(d, { query:dest, lat, lon });
+  // Saved the moment the trip starts, so a lost signal or a reload changes nothing.
+  navSaveTrip(Object.assign({}, d, { query:dest, saved_at:Date.now(), active:true, stepIdx:0 }));
+  const first = d.steps[0];
+  const intro = `Navigation started. ${d.total_distance_mi} miles to ${destName.split(',')[0]}.${first ? ' ' + navInstruction(first) : ''}`;
+  setArcherMsg(intro); speakText(intro);
+  fetch(T1BASE+'/voice_command', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({command:'navigate to '+dest, log_only:true})}).catch(()=>{});
+}
+
+// After a reload mid-trip, pick the trip back up from this screen's copy,
+// or Archer's copy if this screen has none. Quiet: no speech.
+async function navResume() {
+  let saved = navLoadTrip();
+  if (!navTripUsable(saved)) {
+    try {
+      const r = await fetch(T1BASE + '/navigate/last');
+      if (r.ok) {
+        const last = await r.json();
+        // Archer's copy is only used when it is newer than this screen's, and never marks a finished trip as active.
+        if (navTripUsable(Object.assign({}, last, { saved_at:(last.saved_at||0) * 1000 })) &&
+            (!saved || (last.saved_at||0) * 1000 > (saved.saved_at||0))) {
+          saved = Object.assign({}, last, { saved_at:last.saved_at * 1000, active:false, stepIdx:0 });
+          navSaveTrip(saved);
+        }
+      }
+    } catch (e) { /* no copy on Archer either */ }
+  }
+  if (!navTripUsable(saved) || !saved.active || navState.active) return;
+  const name = navBegin(saved, { query:saved.query, stepIdx:saved.stepIdx });
+  setArcherMsg(`Picked your trip to ${name.split(',')[0]} back up.`);
 }
 
 const VOICE_CMDS = {
@@ -2436,7 +2532,7 @@ const VOICE_CMDS = {
   'show perf':    () => { setTab('perf'); return 'Performance screen.'; },
   'show dash':    () => { setTab('dash'); return 'Dashboard.'; },
   'show launch':  () => { setTab('launch'); return 'Launch control armed.'; },
-  'show map':     () => { setTab('map'); return 'Hazard map loaded.'; },
+  'show map':     () => { setTab('map'); return 'Map.'; },
   'show race':    () => { setTab('race'); return 'Bracket mode.'; },
   'show track':   () => { setTab('track'); return 'Drag strip mode.'; },
   'show build':   () => { setTab('build'); return 'Build tracker. 18% done.'; },
@@ -2680,8 +2776,10 @@ async function pollLive() {
     // ── DRIVE tab — CONDITIONS (weather + road) ──────────────
     const _gpsAvail = d.gps_lat != null && d.gps_lon != null;
     const _coordFallback = _gpsAvail ? `${d.gps_lat.toFixed(2)}°N ${Math.abs(d.gps_lon).toFixed(2)}°W` : '';
-    const _locLabel = d.gps_name || _coordFallback || 'Salem, MO';
+    const _locLabel = d.gps_name || _coordFallback || 'No GPS fix';
     set('map-loc-label', _locLabel);
+    // The truck's stored reading has no time on it, so it only places the map before this screen gets its own fix.
+    if (_gpsAvail) { mapServerPos.lat = d.gps_lat; mapServerPos.lon = d.gps_lon; }
 
     // Weather emoji icons
     const _wxIcon = (cond) => {
@@ -3630,6 +3728,7 @@ function startGPSWatch() {
   const onPos = pos => {
     _showGPSPrompt(false);
     const lat = pos.coords.latitude, lon = pos.coords.longitude;
+    mapNoteFix(lat, lon);
     if (_lastPushedLat === null ||
         Math.abs(lat - _lastPushedLat) > 0.001 ||
         Math.abs(lon - _lastPushedLon) > 0.001) {
@@ -4497,17 +4596,37 @@ async function launchControl() {
   }
 }
 
-// ── MAP HAZARD SYSTEM ──────────────────────────────────
+// ── MAP ────────────────────────────────────────────────
+// The base map is one PMTiles file of Missouri kept on the Pi
+// (scripts/get_offline_map.sh puts it there), drawn by Leaflet and
+// protomaps-leaflet, which the Pi also serves. Nothing here needs the
+// internet once those files are on the Pi.
 const MAP_HAZARD_TYPES = [
-  {key:'speed_trap', label:'⚠ SPEED TRAP', color:'var(--yellow)', glow:'rgba(255,170,0,0.7)'},
-  {key:'pothole',    label:'🕳 POTHOLE',    color:'var(--orange)', glow:'rgba(255,102,0,0.7)'},
-  {key:'camera',     label:'📷 CAMERA',     color:'var(--blue)',   glow:'rgba(0,170,255,0.7)'},
-  {key:'accident',   label:'🚨 ACCIDENT',   color:'#cc44ff',       glow:'rgba(204,68,255,0.7)'},
-  {key:'police',     label:'🚔 POLICE',     color:'#00cc44',       glow:'rgba(0,204,68,0.7)'},
+  {key:'speed_trap', label:'Speed trap', color:'var(--yellow)'},
+  {key:'pothole',    label:'Pothole',    color:'var(--orange)'},
+  {key:'camera',     label:'Camera',     color:'var(--blue)'},
+  {key:'accident',   label:'Accident',   color:'var(--red)'},
+  {key:'police',     label:'Police',     color:'var(--green)'},
 ];
-const _mapHazards = JSON.parse(localStorage.getItem('archer_hazards') || '[]');
+const MAP_GPS_STALE_MS = 30000;          // a fix older than this is shown as lost
+const MAP_TRIP_KEEP_MS = 12 * 3600000;   // a saved trip is picked back up for 12 hours
+const MO_CENTER = [38.5, -92.4];         // middle of Missouri, used only before the first fix
+const MO_BOUNDS = [[35.99, -95.78], [40.62, -89.09]];
 
+// Hazards saved before this version had no position; they cannot be placed, so they are dropped.
+const _mapHazards = JSON.parse(localStorage.getItem('archer_hazards') || '[]')
+  .filter(h => typeof h.lat === 'number' && typeof h.lon === 'number');
 function _mapSaveHazards() { localStorage.setItem('archer_hazards', JSON.stringify(_mapHazards)); }
+
+// Newest position from either source: this screen's own GPS or the truck's reading.
+const mapFix = { lat:null, lon:null, ts:0 };
+function mapNoteFix(lat, lon) {
+  if (typeof lat !== 'number' || typeof lon !== 'number' || !isFinite(lat) || !isFinite(lon)) return;
+  mapFix.lat = lat; mapFix.lon = lon; mapFix.ts = Date.now();
+  mapUpdateTruck();
+}
+const mapServerPos = { lat:null, lon:null };
+function mapFixFresh() { return mapFix.ts > 0 && Date.now() - mapFix.ts < MAP_GPS_STALE_MS; }
 
 function _mapAge(ts) {
   const mins = Math.round((Date.now() - ts) / 60000);
@@ -4515,67 +4634,216 @@ function _mapAge(ts) {
   if (mins < 60)  return mins + ' min ago';
   return Math.round(mins / 60) + ' hr ago';
 }
+function _mapEsc(t) { return String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
-function mapAddHazard() {
-  const types = MAP_HAZARD_TYPES.map((t, i) => `${i+1}. ${t.label}`).join('\n');
-  const choice = prompt('Select hazard type:\n' + types + '\n\nEnter number:');
-  if (!choice) return;
-  const idx = parseInt(choice) - 1;
-  if (idx < 0 || idx >= MAP_HAZARD_TYPES.length) return;
-  const type = MAP_HAZARD_TYPES[idx];
-  const hazard = {
-    id:    Date.now(),
-    type:  type.key,
-    label: type.label,
-    color: type.color,
-    glow:  type.glow,
-    ts:    Date.now(),
-    top:   Math.round(20 + Math.random() * 60),
-    left:  Math.round(15 + Math.random() * 70),
-  };
-  _mapHazards.push(hazard);
-  _mapSaveHazards();
-  mapRenderHazards();
+// ── Saved trip: the directions and the road line, stored when a trip starts ──
+function navSaveTrip(trip) {
+  try { localStorage.setItem('archer_trip', JSON.stringify(trip)); } catch (e) { console.warn('[NAV] trip not saved:', e); }
+}
+function navLoadTrip() {
+  try { return JSON.parse(localStorage.getItem('archer_trip') || 'null'); } catch (e) { return null; }
+}
+function navTripUsable(t) {
+  return !!(t && Array.isArray(t.steps) && t.steps.length && t.saved_at && Date.now() - t.saved_at < MAP_TRIP_KEEP_MS);
+}
+// A saved trip answers a new request when it was for the same place.
+function navTripMatches(t, dest) {
+  if (!navTripUsable(t)) return false;
+  const a = String(dest || '').trim().toLowerCase();
+  return !!a && (String(t.query || '').trim().toLowerCase() === a ||
+                 String(t.destination || '').trim().toLowerCase() === a);
+}
+
+// ── The map itself ──
+let _map = null, _mapLayers = null, _mapFollow = true, _mapStarting = null, _mapStatus = null;
+
+function _mapLoadScript(src) {
+  return new Promise((res, rej) => {
+    const el = document.createElement('script');
+    el.src = src; el.onload = res; el.onerror = () => rej(new Error('could not load ' + src));
+    document.head.appendChild(el);
+  });
+}
+function _mapLoadCss(href) {
+  if (document.querySelector('link[data-map-css]')) return;
+  const el = document.createElement('link');
+  el.rel = 'stylesheet'; el.href = href; el.setAttribute('data-map-css', '1');
+  document.head.appendChild(el);
+}
+function _mapNote(text, corner) {
+  const el = document.getElementById('map-note');
+  if (!el) return;
+  el.hidden = !text;
+  el.textContent = text || '';
+  el.classList.toggle('mp-note-corner', !!corner);
+}
+
+async function mapOpen() {
+  if (_map) { _map.invalidateSize(); mapRefresh(); return; }
+  if (_mapStarting) return _mapStarting;
+  _mapStarting = (async () => {
+    try {
+      _mapStatus = await fetch(T1BASE + '/map/status').then(r => r.json());
+    } catch (e) {
+      _mapNote("Can't reach Archer to load the map."); _mapStarting = null; return;
+    }
+    if (!_mapStatus.libs) {
+      _mapNote('The map is not set up on Archer yet. Run scripts/get_offline_map.sh on the Pi once with internet.');
+      _mapStarting = null; mapRefresh(); return;
+    }
+    try {
+      _mapLoadCss(T1BASE + '/map/lib/leaflet.css');
+      if (!window.L) await _mapLoadScript(T1BASE + '/map/lib/leaflet.js');
+      if (_mapStatus.map && !window.protomapsL) await _mapLoadScript(T1BASE + '/map/lib/protomaps-leaflet.js');
+    } catch (e) {
+      _mapNote('The map code on Archer would not load. Run scripts/get_offline_map.sh again.');
+      _mapStarting = null; return;
+    }
+    _map = L.map('map-canvas', { zoomControl:true, attributionControl:true, minZoom:6, maxZoom:17,
+                                 maxBounds:[[34.5,-97.5],[42,-87.5]] });
+    if (_mapStatus.map) {
+      protomapsL.leafletLayer({ url: T1BASE + '/map/missouri.pmtiles', flavor:'dark', lang:'en',
+        attribution:'© OpenStreetMap contributors, Protomaps' }).addTo(_map);
+      _mapNote('');
+    } else {
+      _mapNote('The Missouri map file is not on Archer yet. The truck and route still show. Run scripts/get_offline_map.sh on the Pi to add it.', true);
+    }
+    _mapLayers = { route:L.layerGroup().addTo(_map), haz:L.layerGroup().addTo(_map), truck:null, next:null };
+    // Dragging the map stops it following the truck until "Center on truck" is pressed.
+    _map.on('dragstart', () => mapFollow(false));
+    if (mapFix.ts) _map.setView([mapFix.lat, mapFix.lon], 14);
+    else if (mapServerPos.lat != null) _map.setView([mapServerPos.lat, mapServerPos.lon], 12);
+    else _map.fitBounds(MO_BOUNDS);
+    _mapStarting = null;
+    mapRefresh();
+  })();
+  return _mapStarting;
+}
+
+function mapFollow(on) {
+  _mapFollow = on;
+  const b = document.getElementById('map-center');
+  if (b) b.hidden = on;
+  if (on && _map && mapFix.ts) _map.setView([mapFix.lat, mapFix.lon], Math.max(_map.getZoom(), 13));
+}
+
+function mapUpdateTruck() {
+  const fresh = mapFixFresh();
+  const g = document.getElementById('map-gps');
+  if (g) {
+    if (!mapFix.ts) { g.textContent = 'Waiting for a GPS fix.'; g.classList.remove('mp-stale'); }
+    else if (fresh) { g.textContent = 'GPS fix ' + _mapAge(mapFix.ts) + '.'; g.classList.remove('mp-stale'); }
+    else { g.textContent = 'GPS signal lost. The truck shows where it was ' + _mapAge(mapFix.ts) + '.'; g.classList.add('mp-stale'); }
+  }
+  if (!_map || !mapFix.ts) return;
+  const ll = [mapFix.lat, mapFix.lon];
+  const style = { radius:9, weight:3, color:'#000', fillColor: fresh ? '#ffffff' : '#8e8e89', fillOpacity:1 };
+  if (!_mapLayers.truck) _mapLayers.truck = L.circleMarker(ll, style).addTo(_map);
+  else _mapLayers.truck.setLatLng(ll).setStyle(style);
+  if (_mapFollow && currentTab === 'map') _map.panTo(ll, { animate:false });
+}
+
+let _mapRouteKey = '';
+function mapDrawRoute() {
+  if (!_map) return;
+  const line = navState.active && Array.isArray(navState.route) ? navState.route : [];
+  const key = navState.active ? navState.destination + '|' + line.length + '|' + navState.destLat : '';
+  // The road line is rebuilt only when the trip changes; the next-turn dot moves on its own.
+  if (key !== _mapRouteKey) {
+    _mapRouteKey = key;
+    _mapLayers.route.clearLayers();
+    _mapLayers.next = null;
+    if (line.length > 1) L.polyline(line, { color:'#64d2ff', weight:6, opacity:.9 }).addTo(_mapLayers.route);
+    if (navState.active && isFinite(navState.destLat) && isFinite(navState.destLon)) {
+      L.circleMarker([navState.destLat, navState.destLon], { radius:8, weight:3, color:'#000', fillColor:'#64d2ff', fillOpacity:1 })
+        .addTo(_mapLayers.route);
+    }
+  }
+  const step = navState.active && navState.steps[navState.stepIdx];
+  if (step && isFinite(step.lat)) {
+    if (!_mapLayers.next) _mapLayers.next = L.circleMarker([step.lat, step.lon], { radius:6, weight:2, color:'#64d2ff', fillColor:'#000', fillOpacity:1 }).addTo(_mapLayers.route);
+    else _mapLayers.next.setLatLng([step.lat, step.lon]);
+  }
+}
+
+function mapUpdateTrip() {
+  const box = document.getElementById('map-trip');
+  if (!box) return;
+  box.hidden = !navState.active;
+  if (!navState.active) return;
+  const step = navState.steps[navState.stepIdx];
+  set('map-trip-dest', navState.destination);
+  set('map-trip-next', step ? navInstruction(step) + ' ' + navFmt(navState.distToNext || step.distance) : '--');
+  set('map-trip-saved', navState.offline
+    ? 'No signal when this trip started, so these are the directions saved earlier.'
+    : 'Directions and the road line are saved on this screen and on Archer.');
 }
 
 function mapRenderHazards() {
-  // Remove hazards older than 24 hours
-  const cutoff = Date.now() - 86400000;
+  const cutoff = Date.now() - 86400000;          // hazards fade out after a day
   const fresh = _mapHazards.filter(h => h.ts > cutoff);
   if (fresh.length !== _mapHazards.length) {
-    _mapHazards.length = 0;
-    fresh.forEach(h => _mapHazards.push(h));
-    _mapSaveHazards();
+    _mapHazards.length = 0; fresh.forEach(h => _mapHazards.push(h)); _mapSaveHazards();
   }
-
-  // Map pins
-  const markEl = document.getElementById('map-hazard-markers');
-  if (markEl) {
-    markEl.innerHTML = fresh.map(h =>
-      `<div class="map-ping" style="background:${h.color};top:${h.top}%;left:${h.left}%;box-shadow:0 0 8px ${h.glow}" title="${h.label}"></div>`
-    ).join('');
-  }
-
-  // Hazard list
   const listEl = document.getElementById('map-hazard-list');
-  if (listEl && fresh.length) {
-    listEl.innerHTML = fresh.slice().reverse().slice(0, 8).map(h => {
-      const isOld = Date.now() - h.ts > 3600000;
-      return `<div class="hazard-item">
-        <span class="haz-type">${h.label}</span>
-        <span style="font-size:8px;color:#555;margin-left:4px">${_mapAge(h.ts)}</span>
-        <span class="haz-badge ${isOld ? 'haz-med' : 'haz-hi'}" style="cursor:pointer" onclick="mapRemoveHazard(${h.id})" title="Remove">✕</span>
-      </div>`;
-    }).join('');
+  if (listEl) {
+    listEl.innerHTML = fresh.length ? fresh.slice().reverse().slice(0, 8).map(h => {
+      const t = MAP_HAZARD_TYPES.find(x => x.key === h.type) || MAP_HAZARD_TYPES[0];
+      const away = mapFix.ts ? navFmt(haversineM(mapFix.lat, mapFix.lon, h.lat, h.lon)) + ' away · ' : '';
+      return `<li><span class="mp-haz-dot" style="background:${t.color}"></span>${_mapEsc(t.label)}` +
+             `<span class="mp-haz-meta">${away}${_mapAge(h.ts)}</span>` +
+             `<button type="button" class="mp-haz-x" onclick="mapRemoveHazard(${Number(h.id)})" aria-label="Remove ${_mapEsc(t.label)}">Remove</button></li>`;
+    }).join('') : '<li class="mp-empty">No hazards marked.</li>';
   }
+  if (_map) {
+    _mapLayers.haz.clearLayers();
+    const css = getComputedStyle(document.body);
+    fresh.forEach(h => {
+      const t = MAP_HAZARD_TYPES.find(x => x.key === h.type) || MAP_HAZARD_TYPES[0];
+      const col = css.getPropertyValue(t.color.slice(4, -1)).trim() || '#ffb340';
+      L.circleMarker([h.lat, h.lon], { radius:7, weight:2, color:'#000', fillColor:col, fillOpacity:1 })
+        .bindTooltip(t.label).addTo(_mapLayers.haz);
+    });
+  }
+}
+
+// Marks a hazard where the truck is now. Needs a GPS fix so the pin lands on the real spot.
+function mapAddHazard() {
+  const pick = document.getElementById('map-haz-pick');
+  if (!pick) return;
+  if (!mapFixFresh()) {
+    pick.hidden = false;
+    pick.innerHTML = '<p class="mp-gps mp-stale">A hazard needs a GPS fix to be placed. Try again once the GPS line above says it has one.</p>';
+    return;
+  }
+  if (!pick.hidden) { pick.hidden = true; pick.innerHTML = ''; return; }
+  pick.hidden = false;
+  pick.innerHTML = MAP_HAZARD_TYPES.map(t =>
+    `<button type="button" class="mp-btn" onclick="mapPlaceHazard('${t.key}')">${_mapEsc(t.label)}</button>`).join('');
+}
+function mapPlaceHazard(key) {
+  const pick = document.getElementById('map-haz-pick');
+  if (pick) { pick.hidden = true; pick.innerHTML = ''; }
+  if (!mapFixFresh() || !MAP_HAZARD_TYPES.some(t => t.key === key)) return;
+  _mapHazards.push({ id:Date.now(), type:key, ts:Date.now(), lat:mapFix.lat, lon:mapFix.lon });
+  _mapSaveHazards();
+  mapRenderHazards();
 }
 function mapRemoveHazard(id) {
   const idx = _mapHazards.findIndex(h => h.id === id);
   if (idx >= 0) { _mapHazards.splice(idx, 1); _mapSaveHazards(); mapRenderHazards(); }
 }
-// Age labels update every minute
-setInterval(mapRenderHazards, 60000);
-mapRenderHazards();
+
+function mapRefresh() {
+  mapUpdateTruck();
+  mapDrawRoute();
+  mapUpdateTrip();
+  mapRenderHazards();
+}
+// Ages, the GPS line and hazard distances update every 15 seconds.
+setInterval(() => { mapUpdateTruck(); mapRenderHazards(); }, 15000);
+mapRefresh();
+navResume();   // after the map code above exists, since a resumed trip draws on it
 
 // Init speech on first interaction
 document.addEventListener('click', () => { if (!recognition) initSpeech(); }, { once: true });

@@ -9160,17 +9160,22 @@ def navigate_endpoint():
 
     # Route via OSRM (free, no key) if GPS provided
     steps = []
+    route_line = []
     total_dist_m = 0
     total_dur_s  = 0
     if lat and lon:
         try:
             osrm = (f'https://router.project-osrm.org/route/v1/driving/'
-                    f'{lon},{lat};{dest_lon},{dest_lat}?overview=false&steps=true')
+                    f'{lon},{lat};{dest_lon},{dest_lat}'
+                    f'?overview=full&geometries=geojson&steps=true')
             osrm_req = urllib.request.Request(osrm, headers={'User-Agent': 'Archer-Truck-AI/1.0'})
             with urllib.request.urlopen(osrm_req, timeout=12) as r:
                 rd = json.loads(r.read())
             if rd.get('code') == 'Ok':
                 route = rd['routes'][0]
+                # The whole road line, so the map can draw it with no signal later.
+                route_line = [[round(c[1], 5), round(c[0], 5)]
+                              for c in (route.get('geometry') or {}).get('coordinates', [])]
                 total_dist_m = route.get('distance', 0)
                 total_dur_s  = route.get('duration', 0)
                 for leg in route.get('legs', []):
@@ -9197,15 +9202,20 @@ def navigate_endpoint():
         nav_session['eta_mins'] = total_min
         threading.Thread(target=start_navigation, args=(dest_name, dest_lat, dest_lon, steps), daemon=True).start()
 
-    return jsonify({
+    result = {
         'ok':                True,
         'destination':       dest_name,
         'dest_lat':          dest_lat,
         'dest_lon':          dest_lon,
         'steps':             steps,
+        'route':             route_line,
         'total_distance_mi': total_mi,
         'total_duration_min':total_min,
-    })
+    }
+    # Keep the trip on the Pi too, so it survives a lost signal or a reload.
+    if steps:
+        save_last_route(dict(result, saved_at=int(time.time())))
+    return jsonify(result)
 
 DANGEROUS_COMMANDS = ['engine off', 'shut down', 'tc off', 'tc lock', 'sys.exit',
                       'shutdown', 'kill engine', 'reboot', 'delete profile']
@@ -10685,6 +10695,94 @@ h2{{color:#555;font-size:10px;letter-spacing:3px;margin-bottom:20px}}
 </body></html>"""
     from flask import Response as FR
     return FR(html, mimetype='text/html')
+
+# ── OFFLINE MAP ─────────────────────────────────────────
+# The map is one PMTiles file of Missouri, downloaded once by
+# scripts/get_offline_map.sh and read from the Pi with range requests,
+# so it keeps working with no signal. The drawing libraries live beside it.
+MAP_DIR = os.environ.get('ARCHER_MAP_DIR') or os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), 'maps')
+MAP_FILE = 'missouri.pmtiles'
+MAP_LIB_FILES = {
+    'leaflet.js':          'application/javascript',
+    'leaflet.css':         'text/css',
+    'protomaps-leaflet.js':'application/javascript',
+}
+LAST_ROUTE_FILE = 'last_route.json'
+
+
+def map_status():
+    """What the map screen needs to know: is the map file and its code on the Pi."""
+    path = os.path.join(MAP_DIR, MAP_FILE)
+    have_map = os.path.isfile(path)
+    libs = {name: os.path.isfile(os.path.join(MAP_DIR, 'lib', name)) for name in MAP_LIB_FILES}
+    return {
+        'map':        have_map,
+        'map_mb':     round(os.path.getsize(path) / 1048576, 1) if have_map else 0,
+        'map_date':   datetime.fromtimestamp(os.path.getmtime(path)).strftime('%Y-%m-%d') if have_map else None,
+        'libs':       all(libs.values()),
+        'missing':    [n for n, ok in libs.items() if not ok] + ([] if have_map else [MAP_FILE]),
+    }
+
+
+def save_last_route(route):
+    """Write the latest trip to the map folder. Best effort: a failure never stops navigation."""
+    try:
+        os.makedirs(MAP_DIR, exist_ok=True)
+        tmp = os.path.join(MAP_DIR, LAST_ROUTE_FILE + '.tmp')
+        with open(tmp, 'w') as f:
+            json.dump(route, f)
+        os.replace(tmp, os.path.join(MAP_DIR, LAST_ROUTE_FILE))
+    except Exception as e:
+        print(f'[MAP] Could not save the route: {e}')
+
+
+def load_last_route():
+    try:
+        with open(os.path.join(MAP_DIR, LAST_ROUTE_FILE)) as f:
+            return json.load(f)
+    except Exception:
+        return None
+
+
+@display_app.route('/map/status')
+def map_status_endpoint():
+    return jsonify(map_status())
+
+
+@display_app.route('/map/missouri.pmtiles')
+def map_tiles_file():
+    from flask import send_file, Response as FR
+    path = os.path.join(MAP_DIR, MAP_FILE)
+    if not os.path.isfile(path):
+        return FR('', status=404)
+    # conditional=True answers HTTP Range requests, which PMTiles reads by.
+    resp = send_file(path, mimetype='application/octet-stream', conditional=True)
+    resp.headers['Cache-Control'] = 'no-cache'
+    return resp
+
+
+@display_app.route('/map/lib/<name>')
+def map_lib_file(name):
+    from flask import send_file, Response as FR
+    if name not in MAP_LIB_FILES:            # fixed list: nothing else in the folder is served
+        return FR('', status=404)
+    path = os.path.join(MAP_DIR, 'lib', name)
+    if not os.path.isfile(path):
+        return FR('', status=404)
+    return send_file(path, mimetype=MAP_LIB_FILES[name])
+
+
+@display_app.route('/navigate/last')
+def navigate_last():
+    ok, _tier = require_tier1(request)
+    if not ok:
+        return jsonify({'error': 'not allowed'}), 403
+    route = load_last_route()
+    if not route:
+        return jsonify({'ok': False}), 404
+    return jsonify(route)
+
 
 @display_app.route('/truck.jpg')
 def truck_image():
