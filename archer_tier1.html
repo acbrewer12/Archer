@@ -810,6 +810,28 @@ body.night .cl-tach-bar i.redline { background:#2a0703; }
 .cl-g[data-state="alarm"] .cl-g-needle { background:var(--red); }
 .cl-g[data-state="nodata"] .cl-g-val { color:var(--label); }
 .cl-g[data-state="nodata"] .cl-g-needle { display:none; }
+/* Round 3 (compared with race dashes and digital clusters) */
+.cl-status { display:flex; align-items:center; gap:10px; margin:0; padding:10px 12px; border-radius:10px; background:var(--bg2); font-size:17px; font-weight:500; line-height:1.25; color:var(--text2); min-height:44px; }
+.cl-status i { flex:none; width:10px; height:10px; border-radius:50%; background:var(--green); }
+.cl-status[data-state="caution"] { color:var(--yellow); }
+.cl-status[data-state="caution"] i { background:var(--yellow); }
+.cl-status[data-state="alarm"] { color:var(--text); background:rgba(255,69,58,.18); border-left:4px solid var(--red); padding-left:8px; }
+.cl-status[data-state="alarm"] i { background:var(--red); }
+.cl-status[data-state="cold"] { color:var(--blue); }
+.cl-status[data-state="cold"] i { background:var(--blue); }
+.cl-status[data-state="offline"] i { background:var(--label); }
+.cl-g { padding:8px 10px; border-radius:8px; border-left:4px solid transparent; }
+.cl-g[data-state="alarm"] { background:rgba(255,69,58,.16); border-left-color:var(--red); }
+.cl-g[data-state="alarm"] .cl-g-val { font-weight:700; }
+.cl-g[data-state="cold"] .cl-g-val, .cl-g[data-state="cold"] .cl-g-name { color:var(--blue); }
+.cl-g[data-state="cold"] .cl-g-needle { background:var(--blue); }
+.cl-g-peak { position:absolute; top:3px; width:2px; height:10px; margin-left:-1px; background:var(--label); display:none; }
+.cl-g-peak.on { display:block; }
+.cl-tach-peak { font-size:14px; color:var(--label); font-variant-numeric:tabular-nums; }
+.cl-tach-bar i.peak:not(.on) { background:var(--text3); }
+.cl-tach-bar i.caution.peak:not(.on) { background:var(--yellow); opacity:.5; }
+.cl-tach-bar i.redline.peak:not(.on) { background:var(--red); opacity:.5; }
+body.cl-moving #screen-drive .cl-foot, body.cl-moving #gps-prompt { display:none !important; }
 
 .cl-facts { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; background:var(--bg2); border-radius:10px; padding:12px 14px; }
 .cl-fact { display:flex; flex-direction:column; gap:2px; min-width:0; }
@@ -993,10 +1015,12 @@ body.night .cl-tach-bar i.redline { background:#2a0703; }
 
     <!-- ══════════ DRIVE (safety) ══════════ -->
     <div class="screen active" id="screen-drive">
+      <p class="cl-status" id="cl-status" data-state="ok" role="status"><i aria-hidden="true"></i><span id="cl-status-text">All readings normal</span></p>
       <!-- Tach: 31 segments of 200 rpm, painted redline from 5000 (built by buildTach) -->
       <section class="cl-tach" aria-label="Engine speed">
         <div class="cl-tach-head">
           <span class="cl-tach-rpm"><b id="dr-rpm">750</b>rpm</span>
+          <span class="cl-tach-peak" id="cl-tach-peak"></span>
         </div>
         <div class="cl-tach-bar" id="cl-tach-bar" aria-hidden="true"></div>
         <div class="cl-tach-scale" aria-hidden="true"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span></div>
@@ -1021,22 +1045,22 @@ body.night .cl-tach-bar i.redline { background:#2a0703; }
       <section class="cl-gauges" aria-label="Gauges">
         <div class="cl-g" id="cl-g-coolant" data-state="ok">
           <div class="cl-g-head"><span class="cl-g-name">Coolant</span><span class="cl-g-val" id="dr-coolant-big">190°F</span></div>
-          <div class="cl-g-track"><span class="cl-g-band" style="left:37.5%;width:37.5%"></span><span class="cl-g-needle" id="cl-n-coolant" style="left:50%"></span></div>
+          <div class="cl-g-track"><span class="cl-g-band" style="left:37.5%;width:37.5%"></span><span class="cl-g-peak" id="cl-p-coolant"></span><span class="cl-g-needle" id="cl-n-coolant" style="left:50%"></span></div>
           <div class="cl-g-ends"><span>100</span><span>260°F</span></div>
         </div>
         <div class="cl-g" id="cl-g-oilpsi" data-state="ok">
           <div class="cl-g-head"><span class="cl-g-name">Oil pressure</span><span class="cl-g-val" id="cl-v-oilpsi">45 psi</span></div>
-          <div class="cl-g-track"><span class="cl-g-band" style="left:25.0%;width:56.2%"></span><span class="cl-g-needle" id="cl-n-oilpsi" style="left:50%"></span></div>
+          <div class="cl-g-track"><span class="cl-g-band" style="left:25.0%;width:56.2%"></span><span class="cl-g-peak" id="cl-p-oilpsi"></span><span class="cl-g-needle" id="cl-n-oilpsi" style="left:50%"></span></div>
           <div class="cl-g-ends"><span>0</span><span>80 psi</span></div>
         </div>
         <div class="cl-g" id="cl-g-trans" data-state="ok">
           <div class="cl-g-head"><span class="cl-g-name">Trans</span><span class="cl-g-val" id="cl-v-trans">160°F</span></div>
-          <div class="cl-g-track"><span class="cl-g-band" style="left:27.8%;width:38.9%"></span><span class="cl-g-needle" id="cl-n-trans" style="left:50%"></span></div>
+          <div class="cl-g-track"><span class="cl-g-band" style="left:27.8%;width:38.9%"></span><span class="cl-g-peak" id="cl-p-trans"></span><span class="cl-g-needle" id="cl-n-trans" style="left:50%"></span></div>
           <div class="cl-g-ends"><span>100</span><span>280°F</span></div>
         </div>
         <div class="cl-g" id="cl-g-bat" data-state="ok">
           <div class="cl-g-head"><span class="cl-g-name">Volts</span><span class="cl-g-val" id="dr-bat">14.2V</span></div>
-          <div class="cl-g-track"><span class="cl-g-band" style="left:50.0%;width:30.0%"></span><span class="cl-g-needle" id="cl-n-bat" style="left:50%"></span></div>
+          <div class="cl-g-track"><span class="cl-g-band" style="left:50.0%;width:30.0%"></span><span class="cl-g-peak" id="cl-p-bat"></span><span class="cl-g-needle" id="cl-n-bat" style="left:50%"></span></div>
           <div class="cl-g-ends"><span>10</span><span>16 V</span></div>
         </div>
       </section>
@@ -3132,33 +3156,102 @@ function clState(key, state) {
   const g = document.getElementById('cl-g-' + key);
   if (g && g.dataset.state !== state) g.dataset.state = state;
 }
+// Peaks and lows for this drive, recorded only while the engine has run
+// for 3 seconds and the link is live. Kept in the page, never sent anywhere.
+var CL_GAUGES = [
+  // key, label, low, high, bottom of normal band, peak is max (true) or min (false)
+  ['coolant', 'Coolant',      100, 260, 160, true ],
+  ['oilpsi',  'Oil pressure', 0,   80,  null, false],
+  ['trans',   'Trans temp',   100, 280, 150, true ],
+  ['bat',     'Volts',        10,  16,  null, false]
+];
+var clPeak = { rpm: 0 }, clRunSince = 0, clMoving = false;
+function clVal(key) {
+  return key === 'coolant' ? liveData.coolant : key === 'oilpsi' ? liveData.oilPsi
+       : key === 'trans' ? liveData.transTemp : liveData.battery;
+}
+function clFmt(key, v) {
+  return key === 'bat' ? v.toFixed(1) + ' V' : key === 'oilpsi' ? Math.round(v) + ' psi' : Math.round(v) + '°F';
+}
+function clStateFor(key, v, running) {
+  if (v == null || isNaN(v)) return 'nodata';
+  if (key === 'coolant') return v > 220 ? 'alarm' : v > 210 ? 'caution' : (running && v < 160) ? 'cold' : 'ok';
+  if (key === 'oilpsi')  return v < 20 ? 'alarm' : 'ok';
+  if (key === 'trans')   return v > 220 ? 'caution' : (running && v < 150) ? 'cold' : 'ok';
+  return v < 11.5 ? 'alarm' : v < 13.0 ? 'caution' : 'ok';
+}
+var CL_SAY = {
+  coolant: { alarm: 'Coolant hot', caution: 'Coolant running warm', cold: 'Engine warming up' },
+  oilpsi:  { alarm: 'Oil pressure low' },
+  trans:   { caution: 'Trans running hot', cold: 'Trans warming up' },
+  bat:     { alarm: 'Volts low', caution: 'Charging low' }
+};
 function updateCluster() {
   buildTach();
+  const offline = document.body.classList.contains('archer-offline');
+  const now = Date.now();
+  const running = liveData.rpm > 400;
+  if (!running || offline) clRunSince = 0; else if (!clRunSince) clRunSince = now;
+  const record = running && !offline && now - clRunSince > 3000;
+
   const bar = document.getElementById('cl-tach-bar');
+  if (record && liveData.rpm > clPeak.rpm) clPeak.rpm = liveData.rpm;
   if (bar) {
     const lit = Math.round(Math.max(0, liveData.rpm) / CL_TACH_STEP);
-    for (let i = 0; i < bar.children.length; i++) bar.children[i].classList.toggle('on', i < lit);
+    const pk = Math.round(clPeak.rpm / CL_TACH_STEP) - 1;
+    for (let i = 0; i < bar.children.length; i++) {
+      bar.children[i].classList.toggle('on', i < lit);
+      bar.children[i].classList.toggle('peak', clPeak.rpm > 0 && i === pk);
+    }
   }
+  set('cl-tach-peak', clPeak.rpm > 0 ? 'peak ' + (Math.round(clPeak.rpm / 100) * 100).toLocaleString('en-US') : '');
+
   const strip = document.getElementById('cl-gear-strip');
   if (strip) for (const g of strip.children) g.classList.toggle('on', String(liveData.gear) === g.textContent);
 
-  const c = liveData.coolant;
-  clNeedle('coolant', c, 100, 260);
-  clState('coolant', c > 220 ? 'alarm' : c > 210 ? 'caution' : 'ok');
+  set('cl-v-oilpsi', Math.round(liveData.oilPsi) + ' psi');
+  set('cl-v-trans', Math.round(liveData.transTemp) + '°F');
 
-  const p = liveData.oilPsi;
-  set('cl-v-oilpsi', Math.round(p) + ' psi');
-  clNeedle('oilpsi', p, 0, 80);
-  clState('oilpsi', p < 20 ? 'alarm' : 'ok');
+  const rank = { alarm: 3, caution: 2, cold: 1 };
+  const issues = [];
+  for (const [key, label, lo, hi, , isMax] of CL_GAUGES) {
+    const v = clVal(key);
+    clNeedle(key, v, lo, hi);
+    const st = clStateFor(key, v, running);
+    clState(key, st);
+    if (rank[st]) issues.push({ key, st, v });
+    if (record && v != null && !isNaN(v)) {
+      const old = clPeak[key];
+      if (old == null || (isMax ? v > old : v < old)) clPeak[key] = v;
+    }
+    const pm = document.getElementById('cl-p-' + key);
+    if (pm && clPeak[key] != null) {
+      pm.style.left = (Math.min(1, Math.max(0, (clPeak[key] - lo) / (hi - lo))) * 100).toFixed(1) + '%';
+      pm.classList.add('on');
+      pm.title = (isMax ? 'Highest ' : 'Lowest ') + 'this drive: ' + clFmt(key, clPeak[key]);
+    }
+  }
 
-  const t = liveData.transTemp;
-  set('cl-v-trans', Math.round(t) + '°F');
-  clNeedle('trans', t, 100, 280);
-  clState('trans', t > 220 ? 'caution' : 'ok');
+  // One line that always says what matters most, in the same place
+  let st = 'ok', text = 'All readings normal';
+  if (offline) { st = 'offline'; text = 'No link to the truck. Last readings shown.'; }
+  else if (issues.length) {
+    issues.sort((a, b) => rank[b.st] - rank[a.st]);
+    const top = issues[0];
+    st = top.st;
+    text = CL_SAY[top.key][top.st] + ', ' + clFmt(top.key, top.v);
+    const more = issues.filter(i => i.st !== 'cold').length - (top.st === 'cold' ? 0 : 1);
+    if (more > 0) text += ' and ' + more + ' more';
+  }
+  const sl = document.getElementById('cl-status');
+  if (sl && sl.dataset.state !== st) sl.dataset.state = st;
+  set('cl-status-text', text);
 
-  const v = liveData.battery;
-  clNeedle('bat', v, 10, 16);
-  clState('bat', v < 11.5 ? 'alarm' : v < 13.0 ? 'caution' : 'ok');
+  // Above 10 mph the drive screen drops its secondary rows (score, weather).
+  // A little hysteresis keeps it from flickering around 10.
+  if (!clMoving && liveData.speed > 10) clMoving = true;
+  else if (clMoving && liveData.speed < 7) clMoving = false;
+  document.body.classList.toggle('cl-moving', clMoving);
 }
 function set(id, val) { const el = document.getElementById(id); if(el) el.textContent = val; }
 function setStyle(id, val, prop, css) { const el = document.getElementById(id); if(el){el.textContent = val; el.style[prop] = css;} }
