@@ -1050,6 +1050,7 @@ truck_state = {
     'throttle':      5,      # throttle position %
     'engine_load':   15,     # calculated engine load %
     'iat':           75,     # intake air temp °F
+    'outside_temp':  None,   # truck's outside air temp °F (PID 46), if the truck reports it
     'maf':           3.2,    # MAF g/s
     'fuel_pressure': 58,     # fuel pressure PSI
     'timing':        10.0,   # timing advance degrees
@@ -1240,7 +1241,9 @@ weather = {
     'temp': 70, 'condition': 'clear', 'raining': False,
     'freezing': False, 'snowing': False, 'wind': 5,
     'feels_like': 70, 'humidity': 50, 'last_update': 0,
+    'source': None, 'observed_at': None, 'station': None,
 }
+import weather_exact as _wx_exact   # truck sensor, Open-Meteo 3 km, nearest fresh station
 _nws_station_url  = None  # cached after first lookup
 _nws_forecast_url = None  # cached hourly forecast URL for exact coordinates
 _wu_key           = os.environ.get('WUNDERGROUND_KEY', '')
@@ -1303,6 +1306,14 @@ def get_weather():
         elif any(w in desc for w in ('clear','sunny','fair','few clouds')):     return 'Clear'
         elif 'fog' in desc or 'mist' in desc:                                  return 'Fog'
         else:                                                                   return (desc[:20] or 'Cloudy').title()
+
+    # ── FIRST: the truck's exact spot (no keys): truck sensor if it reports one,
+    # Open-Meteo 3 km model, nearest official station for rain/snow if under an hour old
+    try:
+        truck_f = truck_state.get('outside_temp') if obd2_display.get('mode') == 'live' else None
+        return _wx_exact.get_exact_weather(lat, lon, truck_outside_f=truck_f)
+    except Exception as e:
+        print(f'[WEATHER] exact source failed, using older sources: {e}')
 
     # ── PRIMARY: Visual Crossing temp + NWS Observation condition ──
     # ── PRIMARY: Visual Crossing temp + smart condition blend ──
@@ -1435,7 +1446,8 @@ def get_weather():
 
     # ── TERTIARY: NWS hybrid — hourly forecast temp (grid-adjusted) + obs condition ──
     # NWS Hourly gives the most accurate temp for exact coordinates.
-    # NWS Observation gives the most accurate current condition (real station reading).    try:
+    # NWS Observation gives the most accurate current condition (real station reading).
+    try:
         obs_condition, obs_wind_mph = None, 0
         fc_temp_f, fc_condition, fc_wind_mph = None, None, 0
 
@@ -1839,8 +1851,12 @@ def weather_monitor():
     time.sleep(15)
     while True:
         now = time.time()
-        if now - weather['last_update'] > 600:
-            data = get_weather()
+        interval = 300 if (truck_state.get('speed') or 0) > 5 else 900
+        if now - weather['last_update'] > interval:
+            data = dict(get_weather())
+            data.setdefault('source', 'fallback')
+            data.setdefault('observed_at', now)
+            data.setdefault('station', None)
             weather.update(data)
             weather['last_update'] = now
             loc  = location_data.get('location_name') or 'your area'
@@ -1982,6 +1998,8 @@ def get_display_data():
         # Weather extended
         'weather_feels_like': weather.get('feels_like', weather['temp']),
         'weather_wind':       weather.get('wind', 0),
+        'weather_age_s':      round(time.time() - weather['observed_at']) if weather.get('observed_at') else None,
+        'weather_source':     weather.get('source'),
         # Drive score
         'drive_score':    awareness.get('drive_quality', 100),
         # Gatekeeper / OBD security
@@ -5395,9 +5413,13 @@ weather_alerts = {
 
 def check_weather_alerts():
     try:
-        # NWS alerts API for Salem MO (Dent County)
-        url = 'https://api.weather.gov/alerts/active?zone=MOZ093'
-        with urllib.request.urlopen(url, timeout=5) as r:
+        # NWS alerts for where the truck is; Dent County (Salem) until GPS arrives
+        _lat, _lon = location_data.get('lat'), location_data.get('lon')
+        url = (f'https://api.weather.gov/alerts/active?point={_lat:.4f},{_lon:.4f}' if _lat is not None and _lon is not None
+               else 'https://api.weather.gov/alerts/active?zone=MOZ093')
+        _area = location_data.get('location_name') or 'Salem'
+        _req = urllib.request.Request(url, headers={'User-Agent': 'Archer/1.0 archer@ayden.dev'})
+        with urllib.request.urlopen(_req, timeout=5) as r:
             data     = json.loads(r.read())
             features = data.get('features', [])
             if features:
@@ -5406,10 +5428,10 @@ def check_weather_alerts():
                     event = props.get('event', '').lower()
                     if 'tornado warning' in event:
                         weather_alerts['tornado_warn'] = True
-                        speak('TORNADO WARNING for Salem area. Take shelter now.')
+                        speak(f'TORNADO WARNING for {_area}. Take shelter now.')
                     elif 'tornado watch' in event:
                         weather_alerts['tornado_watch'] = True
-                        speak('Tornado watch in effect for Salem.')
+                        speak(f'Tornado watch in effect for {_area}.')
                     elif 'severe thunderstorm' in event:
                         weather_alerts['severe_storm'] = True
                         speak('Severe thunderstorm warning active.')
@@ -9346,7 +9368,7 @@ def location_update_route():
         if name:
             location_data['location_name'] = name
             print(f'[GPS] name from browser: {name}')
-        if old_lat is None or old_lon is None or (abs(lat - old_lat) + abs(lon - old_lon) > 0.07):
+        if old_lat is None or old_lon is None or (abs(lat - old_lat) + abs(lon - old_lon) > 0.03):
             if not name:
                 location_data['location_name'] = ''
             _nws_station_url = None
@@ -11437,7 +11459,8 @@ def weather_compare_data():
 
     # First row: Archer's live reading (cached — no extra HTTP call)
     w = weather
-    archer_src = 'Visual Crossing' if _vc_key else ('WUnderground PWS' if _wu_key else 'NWS')
+    archer_src = {'truck': 'truck sensor', 'model': 'Open-Meteo 3 km'}.get(w.get('source'),
+                  'Visual Crossing' if _vc_key else ('WUnderground PWS' if _wu_key else 'older fallback'))
     archer_result = {
         'name':      f'Archer — {archer_src} (live)',
         'temp':      w.get('temp'),
@@ -12307,6 +12330,7 @@ def obd_autodetect():
                 ('0107', 'ltft_b1',  -100, 99.2,  'ltft_b1',      None,           _parse_fuel_trim, None),
                 ('0108', 'stft_b2',  -100, 99.2,  'stft_b2',      None,           _parse_fuel_trim, None),
                 ('0109', 'ltft_b2',  -100, 99.2,  'ltft_b2',      None,           _parse_fuel_trim, None),
+                ('0146', 'outside',  -40,  140,   'outside_temp', None,           _parse_coolant,   None),
             ]
 
             # Adaptive timing state per PID

@@ -2697,14 +2697,17 @@ async function pollLive() {
     };
 
     if (d.weather) {
-      const tempMatch = d.weather.match(/^(\d+)F\s+(.+)$/);
+      const tempMatch = d.weather.match(/^(-?\d+)F\s+(.+)$/);
       const tempVal   = tempMatch ? tempMatch[1] : '';
       const condStr   = tempMatch ? tempMatch[2] : d.weather;
       const wxEmoji   = _wxIcon(condStr);
       const locPart   = (_gpsAvail && d.road && d.road !== 'None') ? d.road
                        : (_gpsAvail ? _locLabel : '');
       const condDisplay = `${wxEmoji} ${tempVal ? tempVal + '°F' : ''} ${condStr}`;
-      set('dr-conditions', locPart ? `${locPart} — ${condDisplay}` : condDisplay);
+      const _age = d.weather_age_s;
+      const ageText = _age == null ? '' : (d.weather_source === 'truck' ? ' · from the truck'
+                    : _age < 90 ? ' · updated just now' : ` · updated ${Math.round(_age / 60)} min ago`);
+      set('dr-conditions', (locPart ? `${locPart} — ${condDisplay}` : condDisplay) + ageText);
 
       // Feels-like
       const feelsEl = document.getElementById('dr-feels-like');
@@ -2728,7 +2731,7 @@ async function pollLive() {
     // ── LAUNCH tab ───────────────────────────────────────────
     if (d.best_060 && d.best_060 > 0) set('lc-best060', d.best_060 + 's');
     if (d.boost    != null) set('lc-boost', Math.round(d.boost) + ' PSI');
-    const tempMatch = d.weather ? d.weather.match(/^(\d+)F/) : null;
+    const tempMatch = d.weather ? d.weather.match(/^(-?\d+)F/) : null;
     if (tempMatch) set('lc-airtemp', tempMatch[1] + '°F');
 
     // ── BUILD tab ────────────────────────────────────────────
@@ -3135,7 +3138,7 @@ function update() {
   }
   const tempEl = document.getElementById('ft-outdoor-temp');
   if (tempEl && targetData.weather) {
-    const m = targetData.weather.match(/^(\d+)F/);
+    const m = targetData.weather.match(/^(-?\d+)F/);
     if (m) tempEl.textContent = m[1] + '°F';
   }
 
