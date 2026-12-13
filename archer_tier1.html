@@ -3015,7 +3015,7 @@ function update() {
   const _statOil = document.getElementById('dr-stat-oil');
   const _statBat = document.getElementById('dr-stat-bat');
   if (_statOil) _statOil.style.borderTopColor = _oilT > 225 ? 'var(--red)' : _oilT > 210 ? 'var(--yellow)' : '#1a3300';
-  if (_statBat) _statBat.style.borderTopColor = _batV < 11.5 ? 'var(--red)' : _batV < 13.0 ? 'var(--yellow)' : '#003318';
+  if (_statBat) _statBat.style.borderTopColor = _batV < 11.5 ? 'var(--red)' : (_batV < 13.0 && engineSettled()) ? 'var(--yellow)' : '#003318';
 
   updateCluster();
 
@@ -3146,8 +3146,8 @@ function updateHealth() {
     hs('hl-oilp-val', 'hl-oilp-dot', op + ' PSI ' + lbl(ops), ops);
   }
   const bv = liveData.battery;
-  const bvs = bv < 11.5 ? 'hbad' : bv < 13.0 ? 'hwarn' : 'hok';
-  hs('hl-bat-val',  'hl-bat-dot',  bv.toFixed(1) + 'V ' + lbl(bvs), bvs);
+  const bvs = bv < 11.5 ? 'hbad' : (bv < 13.0 && engineSettled()) ? 'hwarn' : 'hok';
+  hs('hl-bat-val',  'hl-bat-dot',  bv.toFixed(1) + 'V' + (bvs === 'hok' && !engineSettled() ? ', engine off' : ' ' + lbl(bvs)), bvs);
   // AUX BATTERY — grayed out until dual-battery mod Arduino hardware is installed
   const _abEl = document.getElementById('hl-aux-bat-val');
   const _abDt = document.getElementById('hl-aux-bat-dot');
@@ -3230,7 +3230,7 @@ function clStateFor(key, v, running) {
   if (key === 'coolant') return v > 220 ? 'alarm' : v > 210 ? 'caution' : (running && v < 160) ? 'cold' : 'ok';
   if (key === 'oilpsi')  return (v < 20 && engineSettled()) ? 'alarm' : 'ok';
   if (key === 'trans')   return v > 220 ? 'caution' : (running && v < 150) ? 'cold' : 'ok';
-  return v < 11.5 ? 'alarm' : v < 13.0 ? 'caution' : 'ok';
+  return v < 11.5 ? 'alarm' : (v < 13.0 && engineSettled()) ? 'caution' : 'ok';
 }
 var CL_SAY = {
   coolant: { alarm: 'Coolant hot', caution: 'Coolant running warm', cold: 'Engine warming up' },
