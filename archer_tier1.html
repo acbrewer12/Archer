@@ -2155,7 +2155,7 @@ setInterval(() => {
 // ─── CRITICAL WARNING SYSTEM ───
 const WARNINGS = [
   { id:'knock',  icon:'💥', title:'Knock detected',      detail:'Ease off the throttle. Check the fuel octane.',  cond: d => d.knock > 0 },
-  { id:'oil',    icon:'🛢️', title:'Oil pressure low',    detail:'Pull over when it is safe and shut the engine off.',     cond: d => d.oilPsi < 20 },
+  { id:'oil',    icon:'🛢️', title:'Oil pressure low',    detail:'Pull over when it is safe and shut the engine off.',     cond: d => d.oilPsi < 20 && engineSettled() },
   { id:'heat',   icon:'🌡️', title:'Oil temperature high',  detail:'Pull over when it is safe and let the engine cool.',          cond: d => d.oilTemp > 230 },
   { id:'bat',    icon:'🔋', title:'Battery voltage low',          detail:'The charging system needs checking. Avoid turning the engine off.',    cond: d => d.battery < 11.5 },
   { id:'boost',  icon:'💨', title:'Boost too high',    detail:'Ease off the throttle. Check the tune.',      cond: d => d.boost > 18 },
@@ -2406,7 +2406,7 @@ const VOICE_CMDS = {
   'acknowledge':  () => { dismissWarn(); return 'Warning acknowledged.'; },
   'dismiss':      () => { dismissWarn(); return 'Cleared.'; },
   'oil temp':     () => `Oil is ${Math.round(liveData.oilTemp)} degrees. ${liveData.oilTemp > 220 ? 'Running hot.' : 'Nominal.'}`,
-  'oil pressure': () => `Oil pressure ${liveData.oilPsi} PSI. ${liveData.oilPsi < 25 ? 'That is low.' : 'Good.'}`,
+  'oil pressure': () => `Oil pressure ${Math.round(liveData.oilPsi)} PSI. ${!engineSettled() ? 'The engine is off.' : liveData.oilPsi < 25 ? 'That is low.' : 'Good.'}`,
   'trans temp':   () => { const t = liveData.transTemp || 0; return `Trans is ${Math.round(t)} degrees. ${t > 200 ? 'Running hot.' : 'Nominal.'}`; },
   'transmission temp': () => { const t = liveData.transTemp || 0; return `Trans is ${Math.round(t)} degrees. ${t > 200 ? 'Running hot.' : 'Nominal.'}`; },
   'boost':        () => `Boost is ${Math.round(liveData.boost)} PSI.`,
@@ -2538,6 +2538,32 @@ function setArcherMsg(text) {
 // targetData = last value received from the server
 let liveData   = { rpm:750, boost:0, speed:0, gear:1, oilTemp:195, oilPsi:45, battery:13.8, ethanol:0, knock:0, coolant:190, transTemp:160, afr:14.7, batteryAux:null, batteryAuxLive:false };
 let targetData = Object.assign({}, liveData);
+
+// A reading outside what the sensor can report, or a jump no engine makes in
+// one poll, is held back. If the next reading agrees with it, it is taken.
+// Until then the gauge shows no data and alarms keep the last good value.
+// key: [lowest possible, highest possible, biggest believable change per poll]
+const SENSOR_SANE = { coolant:[-40,300,40], oilTemp:[-40,320,40], transTemp:[-40,320,40], oilPsi:[0,120,60], battery:[0,20,4] };
+const sensorDoubt = {}, _sensorPending = {};
+function takeReading(key, raw) {
+  const v = Number(raw), r = SENSOR_SANE[key];
+  if (isNaN(v) || v < r[0] || v > r[1]) { sensorDoubt[key] = true; return; }
+  const last = targetData[key];
+  const jump = last != null && !isNaN(last) && Math.abs(v - last) > r[2];
+  const agrees = _sensorPending[key] != null && Math.abs(v - _sensorPending[key]) <= r[2];
+  if (jump && !agrees) { _sensorPending[key] = v; sensorDoubt[key] = true; return; }
+  _sensorPending[key] = null; sensorDoubt[key] = false; targetData[key] = v;
+}
+
+// Oil pressure is only judged once the engine has run for 3 seconds:
+// 0 psi with the key on and the engine off is normal.
+let _engOnSince = 0;
+function engineSettled() {
+  if (!(liveData.rpm > 400)) { _engOnSince = 0; return false; }
+  const now = Date.now();
+  if (!_engOnSince) _engOnSince = now;
+  return now - _engOnSince > 3000;
+}
 targetData.radarActive = false;
 let isSupercharged = false;   // set by pollLive when build_caps arrives
 let octaneDisplay  = 87;      // set by pollLive from d.octane
@@ -2576,16 +2602,16 @@ async function pollLive() {
     if (d.rpm      != null) targetData.rpm      = d.rpm;
     if (d.speed    != null) targetData.speed    = d.speed;
     if (d.boost    != null) targetData.boost    = d.boost;
-    if (d.oil_temp != null) targetData.oilTemp  = d.oil_temp;
-    if (d.battery      != null) targetData.battery      = d.battery;
+    if (d.oil_temp != null) takeReading('oilTemp', d.oil_temp);
+    if (d.battery      != null) takeReading('battery', d.battery);
     targetData.batteryAuxLive = !!d.battery_aux_live;
     if (d.battery_aux  != null) targetData.batteryAux   = d.battery_aux;
     if (d.ethanol  != null) targetData.ethanol  = d.ethanol;
-    if (d.coolant  != null) targetData.coolant  = d.coolant;
+    if (d.coolant  != null) takeReading('coolant', d.coolant);
     const sd = d.sensor_data || {};
-    if (sd.oil_pressure != null) targetData.oilPsi    = sd.oil_pressure;
+    if (sd.oil_pressure != null) takeReading('oilPsi', sd.oil_pressure);
     if (sd.gear_pos     != null) targetData.gear      = sd.gear_pos;
-    if (sd.trans_temp   != null) targetData.transTemp = sd.trans_temp;
+    if (sd.trans_temp   != null) takeReading('transTemp', sd.trans_temp);
     if (sd.afr          != null) targetData.afr       = parseFloat(sd.afr);
     targetData.knock = (sd.knock_count > 0) ? 1 : 0;
     if (d.archer_msg) setArcherMsg(d.archer_msg);
@@ -2899,14 +2925,14 @@ async function pollLive() {
     if (sd.timing_deg  != null) set('lv-timing', sd.timing_deg + '°');
     if (sd.knock_count != null) set('lv-knock',  sd.knock_count);
     if (sd.throttle_pct!= null) set('lv-tps',   sd.throttle_pct + '%');
-    if (sd.oil_pressure!= null) set('lv-oilpsi', sd.oil_pressure);
+    if (sd.oil_pressure!= null) set('lv-oilpsi', sensorDoubt.oilPsi ? '—' : sd.oil_pressure);
     if (sd.intake_temp != null) set('lv-intake', Math.round(sd.intake_temp) + '°F');
     // LIVE tab — DRIVETRAIN sensors
-    if (sd.trans_temp  != null) set('lv-trans',   Math.round(sd.trans_temp) + '°');
+    if (sd.trans_temp  != null) set('lv-trans',   sensorDoubt.transTemp ? '—' : Math.round(sd.trans_temp) + '°');
     if (sd.alternator_v!= null) set('lv-alt',     sd.alternator_v + 'V');
     if (sd.gear_pos    != null) set('lv-gear',    sd.gear_pos);
-    if (d.oil_temp     != null) set('lv-oil',     Math.round(d.oil_temp) + '°');
-    if (d.coolant      != null) set('lv-coolant', Math.round(d.coolant) + '°');
+    if (d.oil_temp     != null) set('lv-oil',     sensorDoubt.oilTemp ? '—' : Math.round(d.oil_temp) + '°');
+    if (d.coolant      != null) set('lv-coolant', sensorDoubt.coolant ? '—' : Math.round(d.coolant) + '°');
     // LIVE tab — G-FORCE
     if (d.gforce_now   != null) set('lv-glong', d.gforce_now.toFixed(2) + 'g');
     if (d.gforce_peak  != null) set('lv-gpeak', Math.abs(d.gforce_peak).toFixed(2) + 'g');
@@ -2972,7 +2998,7 @@ function update() {
   const cPct = Math.min(100, Math.max(0, ((liveData.coolant - 100) / 140) * 100));
   const cColor = liveData.coolant > 220 ? 'var(--red)' : liveData.coolant > 210 ? 'var(--yellow)' : 'var(--blue)';
   const cText = Math.round(liveData.coolant);
-  setDic('dr-coolant-big', cText + '°F');
+  setDic('dr-coolant-big', sensorDoubt.coolant ? '—' : cText + '°F');
   setWidth('dr-coolant-bar', cPct);
   const cBarFill = document.getElementById('dr-coolant-bar'); if (cBarFill) cBarFill.style.background = cColor;
   // DASH coolant
@@ -2981,8 +3007,8 @@ function update() {
   const daBarFill = document.getElementById('da-coolant-bar'); if (daBarFill) daBarFill.style.background = cColor;
 
   // DRIVE stats row
-  set('dr-oil', Math.round(liveData.oilTemp) + '°');
-  set('dr-bat', liveData.battery.toFixed(1) + 'V');
+  set('dr-oil', sensorDoubt.oilTemp ? '—' : Math.round(liveData.oilTemp) + '°');
+  set('dr-bat', sensorDoubt.battery ? '—' : liveData.battery.toFixed(1) + 'V');
   // Color-coded top borders on DRIVE stat cards (status indicators)
   const _oilT = Math.round(liveData.oilTemp);
   const _batV = liveData.battery;
@@ -3114,8 +3140,11 @@ function updateHealth() {
   const ots = ot > 225 ? 'hbad' : ot > 210 ? 'hwarn' : 'hok';
   hs('hl-oil-val',  'hl-oil-dot',  ot + '°F ' + lbl(ots), ots);
   const op = Math.round(liveData.oilPsi);
-  const ops = op < 20 ? 'hbad' : op < 30 ? 'hwarn' : 'hok';
-  hs('hl-oilp-val', 'hl-oilp-dot', op + ' PSI ' + lbl(ops), ops);
+  if (!engineSettled()) hs('hl-oilp-val', 'hl-oilp-dot', op + ' PSI, engine off', 'hok');
+  else {
+    const ops = op < 20 ? 'hbad' : op < 30 ? 'hwarn' : 'hok';
+    hs('hl-oilp-val', 'hl-oilp-dot', op + ' PSI ' + lbl(ops), ops);
+  }
   const bv = liveData.battery;
   const bvs = bv < 11.5 ? 'hbad' : bv < 13.0 ? 'hwarn' : 'hok';
   hs('hl-bat-val',  'hl-bat-dot',  bv.toFixed(1) + 'V ' + lbl(bvs), bvs);
@@ -3187,7 +3216,9 @@ function clAge(t, now) {
   if (s < 3600) return Math.floor(s / 60) + ' min ago';
   return 'at ' + clClock(t);
 }
+var CL_DATA = { coolant: 'coolant', oilpsi: 'oilPsi', trans: 'transTemp', bat: 'battery' };
 function clVal(key) {
+  if (typeof sensorDoubt !== 'undefined' && sensorDoubt[CL_DATA[key]]) return null;
   return key === 'coolant' ? liveData.coolant : key === 'oilpsi' ? liveData.oilPsi
        : key === 'trans' ? liveData.transTemp : liveData.battery;
 }
@@ -3197,7 +3228,7 @@ function clFmt(key, v) {
 function clStateFor(key, v, running) {
   if (v == null || isNaN(v)) return 'nodata';
   if (key === 'coolant') return v > 220 ? 'alarm' : v > 210 ? 'caution' : (running && v < 160) ? 'cold' : 'ok';
-  if (key === 'oilpsi')  return v < 20 ? 'alarm' : 'ok';
+  if (key === 'oilpsi')  return (v < 20 && engineSettled()) ? 'alarm' : 'ok';
   if (key === 'trans')   return v > 220 ? 'caution' : (running && v < 150) ? 'cold' : 'ok';
   return v < 11.5 ? 'alarm' : v < 13.0 ? 'caution' : 'ok';
 }
@@ -3232,11 +3263,11 @@ function updateCluster() {
   const strip = document.getElementById('cl-gear-strip');
   if (strip) for (const g of strip.children) g.classList.toggle('on', String(liveData.gear) === g.textContent);
 
-  set('cl-v-oilpsi', Math.round(liveData.oilPsi) + ' psi');
-  set('cl-v-trans', Math.round(liveData.transTemp) + '°F');
+  set('cl-v-oilpsi', clVal('oilpsi') == null ? '—' : Math.round(liveData.oilPsi) + ' psi');
+  set('cl-v-trans', clVal('trans') == null ? '—' : Math.round(liveData.transTemp) + '°F');
 
   const rank = { alarm: 3, caution: 2, cold: 1 };
-  const issues = [];
+  const issues = [], unsure = [];
   const warmTo = {};
   for (const [key, label, lo, hi, band, isMax] of CL_GAUGES) {
     warmTo[key] = band;
@@ -3245,6 +3276,7 @@ function updateCluster() {
     const st = clStateFor(key, v, running);
     clState(key, st);
     if (rank[st]) issues.push({ key, st, v });
+    if (st === 'nodata') unsure.push(label);
     if (record && v != null && !isNaN(v)) {
       const old = clPeak[key];
       if (old == null || (isMax ? v > old : v < old)) clPeak[key] = v;
@@ -3265,6 +3297,9 @@ function updateCluster() {
     text = lastAt ? 'No link to the truck. Last reading ' + clAge(lastAt, now) + '.' : 'No link to the truck yet.';
     const sub = document.getElementById('pi-offline-sub');
     if (sub && lastAt) sub.textContent = 'Showing readings from ' + clClock(lastAt) + ', ' + clAge(lastAt, now) + '.';
+  }
+  else if (!issues.length && unsure.length) {
+    text = unsure[0] + ' reading skipped, waiting for the next one';
   }
   else if (issues.length) {
     issues.sort((a, b) => rank[b.st] - rank[a.st]);
