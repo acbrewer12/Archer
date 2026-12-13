@@ -741,6 +741,16 @@ body.archer-offline .hdr-link .link-off { display:inline; }
 .tab.active, .tab.drive-tab.active { color:var(--text); border-bottom-color:var(--text); }
 .tab.drive-tab { color:var(--label); font-size:15px; }
 .tab.locked { opacity:.35; }
+/* Five tabs along the bottom, the open tab's sections along the top */
+.tabs { display:grid; grid-template-columns:repeat(5,1fr); overflow:visible; border-bottom:0; border-top:1px solid var(--border); background:var(--bg2); padding:0 4px env(safe-area-inset-bottom); flex-shrink:0; }
+.tabs .tab { background:none; border:0; border-top:2px solid transparent; font-family:var(--font); letter-spacing:0; text-shadow:none; padding:13px 2px 14px; font-size:15px; text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.tabs .tab.active { color:var(--text); border-top-color:var(--text); border-bottom-color:transparent; }
+.tabs .tab:focus-visible, .subtab:focus-visible { outline:2px solid var(--text2); outline-offset:-2px; }
+.subtabs { display:flex; gap:4px; margin:8px 8px 0; padding:4px; background:var(--bg3); border-radius:10px; overflow-x:auto; scrollbar-width:none; flex-shrink:0; }
+.subtabs[hidden] { display:none; }
+.subtab { flex:1 0 auto; border:0; background:none; color:var(--text2); font:600 15px var(--font); padding:9px 10px; border-radius:7px; cursor:pointer; }
+.subtab.active { background:var(--border2); color:var(--text); }
+.subtab.locked { opacity:.35; }
 
 /* ── Banners: steady, one line, plain words ── */
 .radar { animation:none; background:var(--yellow); color:#000; font-size:15px; font-weight:700; padding:10px 16px; text-align:left; }
@@ -999,30 +1009,15 @@ body.cl-moving #screen-drive .cl-status { font-size:20px; }
   <!-- RADAR -->
   <div class="radar" id="radar">Radar alert ahead. Check your speed.</div>
 
-  <!-- TABS -->
-  <div class="tabs">
-    <div class="tab drive-tab active" onclick="setTab('drive')">Drive</div>
-    <div class="tab" onclick="setTab('dash')">Dash</div>
-    <div class="tab" onclick="setTab('perf')">Perf</div>
-    <div class="tab" onclick="setTab('live')">Live</div>
-    <div class="tab" onclick="setTab('health')">Health</div>
-    <div class="tab" onclick="setTab('launch')">Launch</div>
-    <div class="tab" onclick="setTab('track')">Track</div>
-    <div class="tab" onclick="setTab('race')">Race</div>
-    <div class="tab" onclick="setTab('graphs')">Graphs</div>
-    <div class="tab" onclick="setTab('build')">Build</div>
-    <div class="tab" onclick="setTab('show')">Show</div>
-    <div class="tab" onclick="setTab('map')">Map</div>
-    <div class="tab" onclick="setTab('cams')">Cameras</div>
-    <div class="tab" onclick="setTab('music')">Music</div>
-    <div class="tab" onclick="setTab('sys')">System</div>
-  </div>
 
   <!-- Shown above every tab except Drive when a reading needs a look. Tap opens Drive. -->
   <button type="button" class="cl-status cl-alert" id="cl-alert" data-state="ok" role="status" hidden onclick="setTab('drive')"><i aria-hidden="true"></i><span id="cl-alert-text"></span><b>Drive</b></button>
 
   <!-- Degraded / offline mode banner — hidden when all systems nominal -->
   <div id="degraded-banner" style="display:none;background:#1a0500;border:1px solid #cc3300;border-radius:4px;padding:5px 10px;margin:4px 6px;font-family:'IBM Plex Mono',monospace;font-size:10px;color:#ff6600;letter-spacing:1px;text-align:center"></div>
+
+  <!-- Sections of the open tab (filled by navSync) -->
+  <div class="subtabs" id="subtabs" role="group" aria-label="Sections" hidden></div>
 
   <div class="screens">
 
@@ -1941,6 +1936,14 @@ body.cl-moving #screen-drive .cl-status { font-size:20px; }
     <div onclick="openBrowser()" style="cursor:pointer;font-family:'IBM Plex Mono',monospace;font-size:9px;color:#cc0000;letter-spacing:2px;padding:2px 8px;border:1px solid #2a0000;border-radius:3px;background:#0a0000">BROWSER</div>
   </div>
 
+  <!-- TABS: five along the bottom -->
+  <nav class="tabs" id="tabs" aria-label="Tabs">
+    <button type="button" class="tab active" data-group="drive" aria-current="page" onclick="setGroup('drive')">Drive</button>
+    <button type="button" class="tab" data-group="gauges" onclick="setGroup('gauges')">Gauges</button>
+    <button type="button" class="tab" data-group="perf" onclick="setGroup('perf')">Performance</button>
+    <button type="button" class="tab" data-group="music" onclick="setGroup('music')">Music</button>
+    <button type="button" class="tab" data-group="more" onclick="setGroup('more')">More</button>
+  </nav>
 </div>
 
 <!-- ══════════ BROWSER OVERLAY (Tier 1 only) ══════════ -->
@@ -1968,24 +1971,64 @@ body.cl-moving #screen-drive .cl-status { font-size:20px; }
 // ARCHER v4 — FULL FEATURE JS
 // ═══════════════════════════════════════
 
-const TAB_NAMES = ['drive','dash','perf','live','health','launch','track','race','graphs','build','show','map','cams','music','sys'];
+const TAB_NAMES = ['drive','live','graphs','health','perf','launch','track','race','music','map','cams','build','show','sys'];
+const TAB_GROUPS = { drive:['drive'], gauges:['live','graphs','health'], perf:['perf','launch','track','race'],
+                     music:['music'], more:['map','cams','build','show','sys'] };
+const SUB_LABEL = { live:'Live', graphs:'Graphs', health:'Health', perf:'0–60', launch:'Launch', track:'Track',
+                    race:'Race', map:'Map', cams:'Cameras', build:'Build', show:'Show', sys:'System' };
+const _groupLast = {};
 const PARKED_ONLY = ['live','graphs','build','cams'];
 const LOCKED_MOVING = ['perf','health','launch','track','race','show','map'];
 let currentTab = 'drive';
 let vehicleSpeed = 0;
 
 // ─── TAB SWITCHING ───
+function groupOf(name) {
+  for (const g in TAB_GROUPS) if (TAB_GROUPS[g].includes(name)) return g;
+  return 'drive';   // Dash shows under Drive
+}
+function screenLocked(n) { return vehicleSpeed > 10 && (PARKED_ONLY.includes(n) || LOCKED_MOVING.includes(n)); }
+// A tab opens the section used last; while moving, the first one that is open
+function setGroup(g) {
+  const list = TAB_GROUPS[g];
+  let pick = _groupLast[g] || list[0];
+  if (screenLocked(pick)) pick = list.find(n => !screenLocked(n)) || pick;
+  setTab(pick);
+}
+function navSync(name) {
+  const g = groupOf(name);
+  _groupLast[g] = name;
+  document.querySelectorAll('#tabs .tab').forEach(t => {
+    const on = t.dataset.group === g;
+    t.classList.toggle('active', on);
+    if (on) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current');
+  });
+  const box = document.getElementById('subtabs');
+  if (!box) return;
+  const list = TAB_GROUPS[g];
+  if (list.length < 2) { box.hidden = true; box.innerHTML = ''; }
+  else {
+    box.hidden = false;
+    box.innerHTML = list.map(n => '<button type="button" class="subtab' + (n === name ? ' active' : '') +
+      '" data-screen="' + n + '" aria-pressed="' + (n === name) + '" onclick="setTab(\'' + n + '\')">' + SUB_LABEL[n] + '</button>').join('');
+  }
+  navLocks();
+}
+// Fade what cannot open while moving: a tab when all its sections are locked
+function navLocks() {
+  document.querySelectorAll('#tabs .tab').forEach(t => t.classList.toggle('locked', TAB_GROUPS[t.dataset.group].every(screenLocked)));
+  document.querySelectorAll('#subtabs .subtab').forEach(b => b.classList.toggle('locked', screenLocked(b.dataset.screen)));
+}
+
 function setTab(name) {
   if (vehicleSpeed > 10) {
     if (PARKED_ONLY.includes(name)) { showParkedMsg(); return; }
     if (LOCKED_MOVING.includes(name)) { flashSpeedLock(); return; }
   }
-  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
-  const idx = TAB_NAMES.indexOf(name);
-  if (idx >= 0) document.querySelectorAll('.tab')[idx].classList.add('active');
   document.getElementById('screen-' + name).classList.add('active');
   currentTab = name;
+  navSync(name);
   if (name === 'graphs') drawAllGraphs();
   if (name === 'music') refreshMusicTab();
   updateParkedContent();
@@ -2044,7 +2087,7 @@ function kbHintToggle(forceState) {
 }
 
 function kbTabByOffset(delta) {
-  const idx = TAB_NAMES.indexOf(currentTab);
+  const idx = TAB_NAMES.indexOf(currentTab === 'dash' ? 'drive' : currentTab);
   if (idx < 0) return;
   const next = (idx + delta + TAB_NAMES.length) % TAB_NAMES.length;
   setTab(TAB_NAMES[next]);
@@ -3066,12 +3109,7 @@ function update() {
   // Speed lock
   const moving = liveData.speed > 10;
   document.getElementById('speed-lock').classList.toggle('on', moving);
-  document.querySelectorAll('.tab').forEach((t, i) => {
-    const n = TAB_NAMES[i];
-    if (PARKED_ONLY.includes(n) || LOCKED_MOVING.includes(n)) {
-      t.classList.toggle('locked', moving);
-    }
-  });
+  navLocks();
 
   // Auto force drive
   autoForceDrive();
