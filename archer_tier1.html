@@ -659,6 +659,137 @@ body.day{background:#0d0d0d}
 @keyframes dic-flash{0%{filter:brightness(1)}35%{filter:brightness(2.5)}100%{filter:brightness(1)}}
 .dic-flash{animation:dic-flash .3s ease-out forwards}
 @media(prefers-reduced-motion:reduce){.dic-flash{animation:none}}
+
+/* ═══════════════════════════════════════════════════════════════
+   UI REFRESH (Dec 2026)
+   Instrument-cluster look: matte black, one brand red, colour kept
+   for status only, labels big enough to read at arm's length,
+   no neon glow, nothing that flashes. Overrides the rules above.
+═══════════════════════════════════════════════════════════════ */
+:root {
+  --bg:      #000000;
+  --bg2:     #0b0b0c;
+  --bg3:     #141416;
+  --border:  #1f1f23;
+  --border2: #2c2c31;
+  --text:    #f4f4f5;
+  --text2:   #c4c4c8;
+  --text3:   #9a9aa0;
+  --label:   #8c8c93;
+  --red:     #e5251b;   /* brand + critical */
+  --orange:  #ff7a1a;
+  --yellow:  #ffb21f;   /* caution */
+  --green:   #36d17a;   /* normal */
+  --blue:    #3fb8f0;   /* cold / info */
+  --glow-red: none;
+  --glow-orange: none;
+}
+/* Day = sunlight: pure black for contrast, brighter secondary text */
+body.day {
+  --bg:      #000000;
+  --bg2:     #0d0d0e;
+  --bg3:     #18181a;
+  --border:  #2a2a2e;
+  --border2: #3a3a40;
+  --text:    #ffffff;
+  --text2:   #e2e2e6;
+  --text3:   #b4b4ba;
+  --label:   #a6a6ad;
+}
+body.day { background:#000; }
+/* Night (red shift): keep it, but labels must still be readable */
+body.night { --label:#8f3216; --text3:#a83a18; }
+
+body { -webkit-font-smoothing:antialiased; }
+
+/* Header: brand mark, no glow */
+.hdr { background:var(--bg); border-bottom:1px solid var(--border); box-shadow:none; padding:8px 14px; }
+.hdr-title { font-size:20px; letter-spacing:6px; text-shadow:none; }
+.hdr-vehicle { font-size:10px; letter-spacing:2px; color:var(--label); margin-top:3px; }
+.hdr-badge, .auto-badge { font-size:10px; padding:4px 8px; border-radius:4px; color:var(--label); }
+.hdr-badge { color:var(--text3); }
+.mode-switcher { gap:0; border:1px solid var(--border2); border-radius:5px; overflow:hidden; }
+.mode-btn { border:none; border-radius:0; padding:6px 9px; font-size:10px; color:var(--label); }
+.mode-btn + .mode-btn { border-left:1px solid var(--border2); }
+.mode-btn.active, .mode-btn.night-active { border-color:var(--border2); color:var(--bg); background:var(--text2); }
+.mode-btn.night-active { background:#8f3216; color:#000; }
+
+/* Tabs: real touch targets, one quiet underline */
+.tabs { background:var(--bg); border-bottom:1px solid var(--border); }
+.tab { padding:13px 14px 11px; font-size:12px; letter-spacing:1.5px; color:var(--label); }
+.tab.active, .tab.drive-tab.active { color:var(--text); border-bottom-color:var(--red); text-shadow:none; }
+.tab.drive-tab { color:var(--text2); }
+
+/* Shared building blocks */
+.box { border-radius:8px; }
+.lbl, .section-title { font-size:11px; letter-spacing:1.5px; color:var(--label); }
+.section-title { padding:4px 0 6px; }
+.gauge-lbl { font-size:11px; color:var(--label); letter-spacing:1.5px; font-family:'IBM Plex Mono',monospace; margin-bottom:2px; }
+.gauge-ticks { display:flex; justify-content:space-between; font-size:10px; color:var(--label); margin-top:4px; font-family:'IBM Plex Mono',monospace; font-variant-numeric:tabular-nums; }
+
+/* DRIVE: big numbers, calm colour */
+.speed-arc-svg { opacity:1; }
+.drive-speed { text-shadow:none; font-weight:600; }
+.drive-speed-unit { font-size:13px; letter-spacing:4px; color:var(--label); }
+.drive-rpm-num { font-size:38px; }
+.drive-rpm-bar { height:20px; border-radius:3px; box-shadow:none; background:var(--bg3); }
+.drive-rpm-fill { border-radius:2px; box-shadow:none;
+  background:linear-gradient(90deg,var(--text2) 0%,var(--text2) 62%,var(--yellow) 78%,var(--red) 92%); }
+.drive-rpm-redline { box-shadow:none; background:var(--red); width:3px; opacity:1; }
+.drive-gear-lbl { font-size:11px; letter-spacing:1.5px; }
+.drive-gear-num { font-size:52px; text-shadow:none; }
+.drive-boost-num { color:var(--text); text-shadow:none; font-size:34px; }
+.drive-boost-bar { height:14px; border-radius:3px; background:var(--bg3); }
+.drive-boost-fill { box-shadow:none; }
+.drive-boost-fill.boosting { animation:none; }
+.drive-stats { gap:6px; }
+.drive-stat { border-radius:8px; border-top-width:3px; padding:12px 4px 10px; box-shadow:none; }
+.drive-stat-val { font-size:24px; color:var(--text); }
+.drive-stat-mode { font-size:18px; color:var(--text2); letter-spacing:1px; }
+.drive-stat-lbl { font-size:10px; letter-spacing:1.5px; margin-top:6px; }
+.drive-msg { background:var(--bg2); border:1px solid var(--border); border-left:3px solid var(--red); border-radius:8px; padding:12px 14px; box-shadow:none; }
+.drive-msg-tag { font-size:10px; letter-spacing:2px; text-shadow:none; }
+.drive-msg-text { font-size:15px; font-style:normal; color:var(--text2); line-height:1.35; }
+.drive-score-row { grid-template-columns:64px 1fr; gap:6px; }
+.drive-score, .drive-cond { border-radius:8px; }
+.drive-score-val { font-size:32px; }
+.drive-score-lbl, .drive-cond-lbl { font-size:10px; letter-spacing:1.5px; margin-top:2px; }
+.drive-cond-val { font-size:15px; color:var(--text); }
+
+/* Voice bar */
+.voice-input { font-size:14px; padding:9px 14px; }
+.voice-btn { width:40px; height:40px; }
+
+/* Alerts: steady, never flashing */
+.radar { animation:none; font-size:12px; letter-spacing:2px; padding:8px 12px; font-weight:600; }
+.speed-lock { font-size:11px; padding:6px 12px; }
+#degraded-banner { font-size:11px !important; }
+#screen-drive.danger { animation:none; box-shadow:inset 0 0 0 3px var(--red); }
+
+.warn-overlay { animation:none; background:rgba(12,0,0,0.96); border:6px solid var(--red); gap:14px; }
+.warn-icon { display:none; }
+.warn-kicker { font-family:'IBM Plex Mono',monospace; font-size:13px; letter-spacing:5px; color:var(--red); font-weight:600; }
+.warn-title { font-size:34px; letter-spacing:3px; font-weight:600; line-height:1.15; }
+.warn-detail { font-size:16px; color:var(--text2); letter-spacing:1px; line-height:1.4; max-width:420px; }
+.warn-dismiss { margin-top:16px; background:var(--red); border:none; border-radius:8px; padding:16px 32px; font-size:16px; letter-spacing:2px; font-weight:600; }
+
+/* ARCHER OFFLINE: steady bar, frozen values visibly dimmed */
+.offline-banner { display:none; flex-direction:column; align-items:center; gap:2px; padding:10px 12px; background:#1c1200; border-bottom:2px solid var(--yellow); font-family:'IBM Plex Mono',monospace; text-align:center; }
+.offline-title { font-size:15px; letter-spacing:4px; font-weight:600; color:var(--yellow); }
+.offline-sub { font-size:12px; color:var(--text2); letter-spacing:.5px; }
+body.archer-offline .screens { filter:grayscale(1); opacity:.5; transition:opacity .4s, filter .4s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .screen.active { animation:none; }
+}
+/* Phones: keep the header to one tidy row */
+@media (max-width: 480px) {
+  .hdr { padding:8px 10px; }
+  .hdr-title { font-size:18px; letter-spacing:4px; }
+  .hdr-badge, #auto-badge { display:none; }
+  .mode-btn { padding:6px 7px; }
+  .tab { padding:12px 12px 10px; font-size:12px; }
+}
 </style>
 </head>
 <body>
@@ -671,6 +802,7 @@ body.day{background:#0d0d0d}
 <!-- CRITICAL WARNING OVERLAY -->
 <div class="warn-overlay" id="warn-overlay">
   <div class="warn-icon" id="warn-icon">⚠️</div>
+  <div class="warn-kicker">WARNING</div>
   <div class="warn-title" id="warn-title">OIL PRESSURE LOW</div>
   <div class="warn-detail" id="warn-detail">PULL OVER SAFELY — DO NOT IGNORE</div>
   <button class="warn-dismiss" onclick="dismissWarn()">ACKNOWLEDGE</button>
@@ -702,18 +834,19 @@ body.day{background:#0d0d0d}
       <span class="auto-badge" id="auto-badge">AUTO</span>
       <span class="auto-badge" id="beamng-badge" style="display:none;color:#00e5ff;border-color:#00e5ff">BEAMNG</span>
       <div class="mode-switcher">
-        <button class="mode-btn" id="btn-day" onclick="setMode('day')">☀</button>
-        <button class="mode-btn active" id="btn-auto" onclick="setMode('auto')">A</button>
-        <button class="mode-btn" id="btn-night" onclick="setMode('night')">🌙</button>
-        <button class="mode-btn" id="btn-red" onclick="setMode('red')">🔴</button>
+        <button class="mode-btn" id="btn-day" onclick="setMode('day')">DAY</button>
+        <button class="mode-btn active" id="btn-auto" onclick="setMode('auto')">AUTO</button>
+        <button class="mode-btn" id="btn-night" onclick="setMode('night')">DARK</button>
+        <button class="mode-btn" id="btn-red" onclick="setMode('red')">RED</button>
       </div>
       <div class="hdr-badge">T1 v36</div>
     </div>
   </div>
 
   <!-- PI OFFLINE BANNER — shown when Flask server is unreachable -->
-  <div id="pi-offline-banner" style="display:none;background:#050505;border-top:2px solid #cc0000;border-bottom:2px solid #cc0000;padding:6px 12px;font-family:'IBM Plex Mono',monospace;font-size:10px;color:#ff4400;letter-spacing:2px;text-align:center;animation:blink 1.5s ease-in-out infinite">
-    ⚠ ARCHER OFFLINE — PI UNREACHABLE — LAST KNOWN STATE
+  <div id="pi-offline-banner" class="offline-banner" style="display:none">
+    <span class="offline-title">ARCHER OFFLINE</span>
+    <span class="offline-sub" id="pi-offline-sub">Truck link lost. Values below are frozen.</span>
   </div>
 
   <!-- SPEED LOCK BANNER -->
@@ -781,7 +914,7 @@ body.day{background:#0d0d0d}
   </div>
 
   <!-- Degraded / offline mode banner — hidden when all systems nominal -->
-  <div id="degraded-banner" style="display:none;background:#1a0500;border:1px solid #cc3300;border-radius:4px;padding:5px 10px;margin:4px 6px;font-family:'IBM Plex Mono',monospace;font-size:10px;color:#ff6600;letter-spacing:1px;text-align:center;animation:degraded-blink 2s ease-in-out infinite"></div>
+  <div id="degraded-banner" style="display:none;background:#1a0500;border:1px solid #cc3300;border-radius:4px;padding:5px 10px;margin:4px 6px;font-family:'IBM Plex Mono',monospace;font-size:10px;color:#ff6600;letter-spacing:1px;text-align:center"></div>
 
   <div class="screens">
 
@@ -803,7 +936,7 @@ body.day{background:#0d0d0d}
 
       <div class="drive-rpm-row">
         <div>
-          <div style="font-size:7px;color:var(--label);letter-spacing:2px;font-family:'IBM Plex Mono',monospace">RPM</div>
+          <div class="gauge-lbl">RPM</div>
           <div class="drive-rpm-num" id="dr-rpm">750</div>
         </div>
         <div class="drive-rpm-wrap">
@@ -811,7 +944,7 @@ body.day{background:#0d0d0d}
             <div class="drive-rpm-fill" id="dr-rpm-bar" style="width:62%"></div>
             <div class="drive-rpm-redline"></div>
           </div>
-          <div style="display:flex;justify-content:space-between;font-size:6px;color:var(--label);margin-top:2px;font-family:'IBM Plex Mono',monospace">
+          <div class="gauge-ticks">
             <span>0</span><span>2000</span><span>4000</span><span>6200</span>
           </div>
         </div>
@@ -824,28 +957,28 @@ body.day{background:#0d0d0d}
       <!-- Phase 1: coolant row. Phase 2+: boost row. Toggled by pollLive -->
       <div class="drive-boost-row" id="dr-boost-row" style="display:none">
         <div>
-          <div style="font-size:7px;color:var(--label);letter-spacing:2px;font-family:'IBM Plex Mono',monospace">BOOST</div>
+          <div class="gauge-lbl">BOOST</div>
           <div class="drive-boost-num" id="dr-boost">0 <span style="font-size:14px;color:var(--label)">PSI</span></div>
         </div>
         <div style="flex:1;margin:0 10px">
           <div class="drive-boost-bar">
             <div class="drive-boost-fill" id="dr-boost-bar" style="width:0%"></div>
           </div>
-          <div style="display:flex;justify-content:space-between;font-size:6px;color:var(--label);margin-top:2px;font-family:'IBM Plex Mono',monospace">
+          <div class="gauge-ticks">
             <span>-10</span><span>0</span><span>+15</span><span>+30</span>
           </div>
         </div>
       </div>
       <div class="drive-boost-row" id="dr-coolant-row">
         <div>
-          <div style="font-size:7px;color:var(--label);letter-spacing:2px;font-family:'IBM Plex Mono',monospace">COOLANT</div>
+          <div class="gauge-lbl">COOLANT</div>
           <div class="drive-boost-num" id="dr-coolant-big">190°F</div>
         </div>
         <div style="flex:1;margin:0 10px">
           <div class="drive-boost-bar">
             <div class="drive-boost-fill" id="dr-coolant-bar" style="width:30%;background:var(--blue)"></div>
           </div>
-          <div style="display:flex;justify-content:space-between;font-size:6px;color:var(--label);margin-top:2px;font-family:'IBM Plex Mono',monospace">
+          <div class="gauge-ticks">
             <span>100</span><span>180</span><span>210</span><span>240</span>
           </div>
         </div>
@@ -853,19 +986,19 @@ body.day{background:#0d0d0d}
 
       <div class="drive-stats">
         <div class="drive-stat" id="dr-stat-oil">
-          <div class="drive-stat-val" style="color:var(--yellow)" id="dr-oil">205°</div>
+          <div class="drive-stat-val" id="dr-oil">205°</div>
           <div class="drive-stat-lbl">OIL</div>
         </div>
         <div class="drive-stat" id="dr-stat-bat">
-          <div class="drive-stat-val" style="color:var(--green)" id="dr-bat">14.2V</div>
+          <div class="drive-stat-val" id="dr-bat">14.2V</div>
           <div class="drive-stat-lbl">BATT</div>
         </div>
         <div class="drive-stat">
-          <div class="drive-stat-val" style="color:var(--blue)" id="dr-eth">87</div>
+          <div class="drive-stat-val" id="dr-eth">87</div>
           <div class="drive-stat-lbl">OCT</div>
         </div>
         <div class="drive-stat">
-          <div class="drive-stat-val" style="color:var(--red)" id="dr-mode">SPORT</div>
+          <div class="drive-stat-val drive-stat-mode" id="dr-mode">SPORT</div>
           <div class="drive-stat-lbl">MODE</div>
         </div>
       </div>
@@ -924,7 +1057,7 @@ body.day{background:#0d0d0d}
         </div>
         <div style="flex:1">
           <div class="bar-bg"><div class="bar-fill" id="da-boost-bar" style="width:0%;background:var(--orange)"></div></div>
-          <div style="display:flex;justify-content:space-between;font-size:6px;color:var(--label);margin-top:2px;font-family:'IBM Plex Mono',monospace"><span>-10</span><span>0</span><span>+15</span><span>+30</span></div>
+          <div class="gauge-ticks"><span>-10</span><span>0</span><span>+15</span><span>+30</span></div>
         </div>
         <div style="text-align:center">
           <div class="lbl">GEAR</div>
@@ -939,7 +1072,7 @@ body.day{background:#0d0d0d}
         </div>
         <div style="flex:1">
           <div class="bar-bg"><div class="bar-fill" id="da-coolant-bar" style="width:30%;background:var(--blue)"></div></div>
-          <div style="display:flex;justify-content:space-between;font-size:6px;color:var(--label);margin-top:2px;font-family:'IBM Plex Mono',monospace"><span>100</span><span>180</span><span>210</span><span>240</span></div>
+          <div class="gauge-ticks"><span>100</span><span>180</span><span>210</span><span>240</span></div>
         </div>
         <div style="text-align:center">
           <div class="lbl">GEAR</div>
@@ -1222,12 +1355,12 @@ body.day{background:#0d0d0d}
       <!-- Trap Speed + Records -->
       <div style="display:flex;gap:6px;margin-bottom:8px">
         <div style="flex:1;background:#080808;border:1px solid #1a1a1a;border-radius:6px;padding:8px;text-align:center">
-          <div style="font-size:7px;color:var(--label);letter-spacing:2px;font-family:'IBM Plex Mono',monospace">TRAP MPH</div>
+          <div class="gauge-lbl">TRAP MPH</div>
           <input id="race-trap-mph" type="number" step="0.1" value="112.0" inputmode="decimal"
             style="background:transparent;border:none;color:var(--yellow);font-family:'IBM Plex Mono',monospace;font-size:30px;text-align:center;width:100%;outline:none">
         </div>
         <div style="flex:1;background:#080808;border:1px solid #1a1a1a;border-radius:6px;padding:8px;text-align:center">
-          <div style="font-size:7px;color:var(--label);letter-spacing:2px;font-family:'IBM Plex Mono',monospace">60 FT</div>
+          <div class="gauge-lbl">60 FT</div>
           <input id="race-60ft" type="number" step="0.01" value="1.48" inputmode="decimal"
             style="background:transparent;border:none;color:var(--text);font-family:'IBM Plex Mono',monospace;font-size:30px;text-align:center;width:100%;outline:none">
         </div>
@@ -2340,6 +2473,7 @@ let dragStaged    = false;
 let dragRunStart  = null;
 let lastDragStage = 'idle';
 let _pollFails    = 0;
+let _lastLiveAt   = null;
 
 async function pollLive() {
   try {
@@ -2350,8 +2484,10 @@ async function pollLive() {
     if (_pollFails >= 4) {
       const pob = document.getElementById('pi-offline-banner');
       if (pob) pob.style.display = 'none';
+      document.body.classList.remove('archer-offline');
     }
     _pollFails = 0;
+    _lastLiveAt = new Date();
     // Vehicle name in header + SYS card
     if (d.vehicle_name) {
       const vn = document.getElementById('hdr-vehicle-name');
@@ -2709,7 +2845,11 @@ async function pollLive() {
     _pollFails++;
     if (_pollFails >= 4) {
       const pob = document.getElementById('pi-offline-banner');
-      if (pob) pob.style.display = 'block';
+      if (pob) pob.style.display = 'flex';
+      document.body.classList.add('archer-offline');
+      const sub = document.getElementById('pi-offline-sub');
+      if (sub && _lastLiveAt) sub.textContent = 'Values below are frozen from ' +
+        _lastLiveAt.toLocaleTimeString([], {hour:'numeric', minute:'2-digit'}) + '.';
     }
   }
 }
