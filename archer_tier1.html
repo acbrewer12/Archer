@@ -4,7 +4,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Archer</title>
 <style>
-@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Oswald:wght@600;700&family=Rajdhani:wght@400;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap');
 
 /* ─── CSS VARIABLES — DAY / NIGHT ─── */
 :root {
@@ -661,134 +661,203 @@ body.day{background:#0d0d0d}
 @media(prefers-reduced-motion:reduce){.dic-flash{animation:none}}
 
 /* ═══════════════════════════════════════════════════════════════
-   UI REFRESH (Dec 2026)
-   Instrument-cluster look: matte black, one brand red, colour kept
-   for status only, labels big enough to read at arm's length,
-   no neon glow, nothing that flashes. Overrides the rules above.
+   ARCHER CLUSTER (Dec 2026 redesign)
+   Built after the truck's own six-gauge GMT800 cluster and a race
+   dash: true black, one condensed face, white figures, colour only
+   when a reading leaves its normal band. Nothing glows or flashes.
+   This block overrides every older rule above it.
 ═══════════════════════════════════════════════════════════════ */
 :root {
+  --font:    'Barlow', 'Arial Narrow', system-ui, sans-serif;
+  --fig:     'Barlow Semi Condensed', 'Barlow', 'Arial Narrow', sans-serif;
   --bg:      #000000;
-  --bg2:     #0b0b0c;
-  --bg3:     #141416;
-  --border:  #1f1f23;
-  --border2: #2c2c31;
-  --text:    #f4f4f5;
-  --text2:   #c4c4c8;
-  --text3:   #9a9aa0;
-  --label:   #8c8c93;
-  --red:     #e5251b;   /* brand + critical */
-  --orange:  #ff7a1a;
-  --yellow:  #ffb21f;   /* caution */
-  --green:   #36d17a;   /* normal */
-  --blue:    #3fb8f0;   /* cold / info */
+  --bg2:     #0c0c0c;
+  --bg3:     #171717;
+  --border:  #1f1f1f;
+  --border2: #2b2b2b;
+  --text:    #e8e8e4;   /* evening: a touch dimmer than day */
+  --text2:   #b6b6b1;
+  --text3:   #8e8e89;
+  --label:   #8e8e89;
+  --band:    #2e2e2c;   /* the painted normal band on a gauge */
+  --red:     #ff453a;   /* alarm */
+  --orange:  #ff9f0a;
+  --yellow:  #ffb340;   /* caution */
+  --green:   #32d74b;
+  --blue:    #64d2ff;
   --glow-red: none;
   --glow-orange: none;
 }
-/* Day = sunlight: pure black for contrast, brighter secondary text */
 body.day {
-  --bg:      #000000;
-  --bg2:     #0d0d0e;
-  --bg3:     #18181a;
-  --border:  #2a2a2e;
-  --border2: #3a3a40;
-  --text:    #ffffff;
-  --text2:   #e2e2e6;
-  --text3:   #b4b4ba;
-  --label:   #a6a6ad;
+  --bg:#000; --bg2:#0e0e0e; --bg3:#1b1b1b; --border:#262626; --border2:#353535;
+  --text:#ffffff; --text2:#dadada; --text3:#a9a9a9; --label:#a9a9a9; --band:#383838;
 }
-body.day { background:#000; }
-/* Night (red shift): keep it, but labels must still be readable */
-body.night { --label:#8f3216; --text3:#a83a18; }
-
-body { -webkit-font-smoothing:antialiased; }
-
-/* Header: brand mark, no glow */
-.hdr { background:var(--bg); border-bottom:1px solid var(--border); box-shadow:none; padding:8px 14px; }
-.hdr-title { font-size:20px; letter-spacing:6px; text-shadow:none; }
-.hdr-vehicle { font-size:10px; letter-spacing:2px; color:var(--label); margin-top:3px; }
-.hdr-badge, .auto-badge { font-size:10px; padding:4px 8px; border-radius:4px; color:var(--label); }
-.hdr-badge { color:var(--text3); }
-.mode-switcher { gap:0; border:1px solid var(--border2); border-radius:5px; overflow:hidden; }
-.mode-btn { border:none; border-radius:0; padding:6px 9px; font-size:10px; color:var(--label); }
-.mode-btn + .mode-btn { border-left:1px solid var(--border2); }
-.mode-btn.active, .mode-btn.night-active { border-color:var(--border2); color:var(--bg); background:var(--text2); }
-.mode-btn.night-active { background:#8f3216; color:#000; }
-
-/* Tabs: real touch targets, one quiet underline */
-.tabs { background:var(--bg); border-bottom:1px solid var(--border); }
-.tab { padding:13px 14px 11px; font-size:12px; letter-spacing:1.5px; color:var(--label); }
-.tab.active, .tab.drive-tab.active { color:var(--text); border-bottom-color:var(--red); text-shadow:none; }
-.tab.drive-tab { color:var(--text2); }
-
-/* Shared building blocks */
-.box { border-radius:8px; }
-.lbl, .section-title { font-size:11px; letter-spacing:1.5px; color:var(--label); }
-.section-title { padding:4px 0 6px; }
-.gauge-lbl { font-size:11px; color:var(--label); letter-spacing:1.5px; font-family:'IBM Plex Mono',monospace; margin-bottom:2px; }
-.gauge-ticks { display:flex; justify-content:space-between; font-size:10px; color:var(--label); margin-top:4px; font-family:'IBM Plex Mono',monospace; font-variant-numeric:tabular-nums; }
-
-/* DRIVE: big numbers, calm colour */
-.speed-arc-svg { opacity:1; }
-.drive-speed { text-shadow:none; font-weight:600; }
-.drive-speed-unit { font-size:13px; letter-spacing:4px; color:var(--label); }
-.drive-rpm-num { font-size:38px; }
-.drive-rpm-bar { height:20px; border-radius:3px; box-shadow:none; background:var(--bg3); }
-.drive-rpm-fill { border-radius:2px; box-shadow:none;
-  background:linear-gradient(90deg,var(--text2) 0%,var(--text2) 62%,var(--yellow) 78%,var(--red) 92%); }
-.drive-rpm-redline { box-shadow:none; background:var(--red); width:3px; opacity:1; }
-.drive-gear-lbl { font-size:11px; letter-spacing:1.5px; }
-.drive-gear-num { font-size:52px; text-shadow:none; }
-.drive-boost-num { color:var(--text); text-shadow:none; font-size:34px; }
-.drive-boost-bar { height:14px; border-radius:3px; background:var(--bg3); }
-.drive-boost-fill { box-shadow:none; }
-.drive-boost-fill.boosting { animation:none; }
-.drive-stats { gap:6px; }
-.drive-stat { border-radius:8px; border-top-width:3px; padding:12px 4px 10px; box-shadow:none; }
-.drive-stat-val { font-size:24px; color:var(--text); }
-.drive-stat-mode { font-size:18px; color:var(--text2); letter-spacing:1px; }
-.drive-stat-lbl { font-size:10px; letter-spacing:1.5px; margin-top:6px; }
-.drive-msg { background:var(--bg2); border:1px solid var(--border); border-left:3px solid var(--red); border-radius:8px; padding:12px 14px; box-shadow:none; }
-.drive-msg-tag { font-size:10px; letter-spacing:2px; text-shadow:none; }
-.drive-msg-text { font-size:15px; font-style:normal; color:var(--text2); line-height:1.35; }
-.drive-score-row { grid-template-columns:64px 1fr; gap:6px; }
-.drive-score, .drive-cond { border-radius:8px; }
-.drive-score-val { font-size:32px; }
-.drive-score-lbl, .drive-cond-lbl { font-size:10px; letter-spacing:1.5px; margin-top:2px; }
-.drive-cond-val { font-size:15px; color:var(--text); }
-
-/* Voice bar */
-.voice-input { font-size:14px; padding:9px 14px; }
-.voice-btn { width:40px; height:40px; }
-
-/* Alerts: steady, never flashing */
-.radar { animation:none; font-size:12px; letter-spacing:2px; padding:8px 12px; font-weight:600; }
-.speed-lock { font-size:11px; padding:6px 12px; }
-#degraded-banner { font-size:11px !important; }
-#screen-drive.danger { animation:none; box-shadow:inset 0 0 0 3px var(--red); }
-
-.warn-overlay { animation:none; background:rgba(12,0,0,0.96); border:6px solid var(--red); gap:14px; }
-.warn-icon { display:none; }
-.warn-kicker { font-family:'IBM Plex Mono',monospace; font-size:13px; letter-spacing:5px; color:var(--red); font-weight:600; }
-.warn-title { font-size:34px; letter-spacing:3px; font-weight:600; line-height:1.15; }
-.warn-detail { font-size:16px; color:var(--text2); letter-spacing:1px; line-height:1.4; max-width:420px; }
-.warn-dismiss { margin-top:16px; background:var(--red); border:none; border-radius:8px; padding:16px 32px; font-size:16px; letter-spacing:2px; font-weight:600; }
-
-/* ARCHER OFFLINE: steady bar, frozen values visibly dimmed */
-.offline-banner { display:none; flex-direction:column; align-items:center; gap:2px; padding:10px 12px; background:#1c1200; border-bottom:2px solid var(--yellow); font-family:'IBM Plex Mono',monospace; text-align:center; }
-.offline-title { font-size:15px; letter-spacing:4px; font-weight:600; color:var(--yellow); }
-.offline-sub { font-size:12px; color:var(--text2); letter-spacing:.5px; }
-body.archer-offline .screens { filter:grayscale(1); opacity:.5; transition:opacity .4s, filter .4s; }
-
-@media (prefers-reduced-motion: reduce) {
-  .screen.active { animation:none; }
+/* Red mode keeps night vision: every figure in one dim red */
+body.night {
+  --bg:#000; --bg2:#0b0201; --bg3:#160402; --border:#260803; --border2:#3a0d05;
+  --text:#ff5a36; --text2:#d9431f; --text3:#a8361a; --label:#a8361a; --band:#3a0d05;
+  --red:#ff2a10; --yellow:#ff7a2e; --orange:#ff6a24; --green:#c4401f; --blue:#b23a1c;
 }
-/* Phones: keep the header to one tidy row */
+body, body.day, body.night { background:#000; font-family:var(--font); -webkit-font-smoothing:antialiased; }
+
+/* One face everywhere, no tracking, no glow. These win over the
+   inline styles in the older tabs on purpose. */
+.phone, .phone * { font-family:var(--font) !important; letter-spacing:normal !important; text-shadow:none !important; }
+.phone [style*="font-size:6px"], .phone [style*="font-size:7px"], .phone [style*="font-size:8px"],
+.phone [style*="font-size:9px"], .phone [style*="font-size:10px"],
+.phone [style*="font-size: 7px"], .phone [style*="font-size: 8px"], .phone [style*="font-size: 9px"] { font-size:12px !important; }
+.screens * { box-shadow:none !important; }
+.screens .box { border-radius:10px; background:var(--bg2); border-color:var(--border); }
+.lbl, .section-title, .gauge-lbl { font-size:12px !important; color:var(--label); font-weight:500; }
+.section-title { border-bottom:none; padding:10px 0 4px; }
+.gauge-ticks { font-size:11px; color:var(--label); font-variant-numeric:tabular-nums; }
+.bar-bg { background:var(--bg3); border:none; height:6px; border-radius:2px; }
+.bar-fill { border-radius:2px; }
+.dic-flash { animation:none !important; }
+
+/* ── Header: the mark, the truck, the link ── */
+.hdr { background:var(--bg); border:none; box-shadow:none; padding:10px 16px 8px; gap:12px; }
+.hdr-id { display:flex; align-items:center; gap:10px; min-width:0; }
+.hdr-mark { width:22px; height:22px; flex:none; color:var(--text); }
+.hdr-left { min-width:0; }
+.hdr-title { font-family:var(--fig) !important; font-weight:700; font-size:19px; line-height:1; color:var(--text); }
+.hdr-vehicle { font-size:12px; color:var(--label); margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.hdr-right { gap:10px; }
+.hdr-link { display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:600; color:var(--text2); white-space:nowrap; }
+.hdr-link i { width:8px; height:8px; border-radius:50%; background:var(--green); display:block; }
+.hdr-link .link-off { display:none; }
+body.archer-offline .hdr-link { color:var(--yellow); }
+body.archer-offline .hdr-link i { background:var(--yellow); }
+body.archer-offline .hdr-link .link-on { display:none; }
+body.archer-offline .hdr-link .link-off { display:inline; }
+.hdr-badge, .auto-badge { font-size:12px; padding:0; border:none; background:none; color:var(--label); }
+.mode-switcher { display:flex; gap:2px; background:var(--bg3); border:none; border-radius:8px; padding:2px; }
+.mode-btn { background:none; border:none; border-radius:6px; padding:6px 9px; font-size:12px; font-weight:600; color:var(--label); cursor:pointer; text-transform:capitalize; }
+.mode-btn.active, .mode-btn.night-active { background:var(--border2); color:var(--text); }
+
+/* ── Tabs: words, one line under the open one ── */
+.tabs { background:var(--bg); border-bottom:1px solid var(--border); padding:0 6px; }
+.tab { padding:12px 11px 10px; font-size:15px; font-weight:600; color:var(--label); border-bottom:2px solid transparent; }
+.tab.active, .tab.drive-tab.active { color:var(--text); border-bottom-color:var(--text); }
+.tab.drive-tab { color:var(--label); font-size:15px; }
+.tab.locked { opacity:.35; }
+
+/* ── Banners: steady, one line, plain words ── */
+.radar { animation:none; background:var(--yellow); color:#000; font-size:15px; font-weight:700; padding:10px 16px; text-align:left; }
+.speed-lock { background:var(--bg2); border:none; color:var(--text2); font-size:14px; padding:8px 16px; text-align:left; }
+#degraded-banner { margin:0 !important; border:none !important; border-radius:0 !important; background:var(--bg2) !important; color:var(--yellow) !important; font-size:13px !important; text-align:left !important; padding:8px 16px !important; }
+.offline-banner { display:none; flex-direction:row; align-items:baseline; gap:10px; flex-wrap:wrap; padding:10px 16px; background:var(--yellow); color:#000; text-align:left; border:none; }
+.offline-title { font-family:var(--fig) !important; font-size:17px; font-weight:700; color:#000; }
+.offline-sub { font-size:14px; color:#000; }
+body.archer-offline .screens { filter:grayscale(1); opacity:.55; transition:opacity .4s, filter .4s; }
+
+/* ── Critical warning: one sentence, one button, nothing moving ── */
+.warn-overlay { animation:none !important; background:#000; border:none; box-shadow:inset 0 0 0 8px var(--red) !important; align-items:flex-start; justify-content:center; text-align:left; padding:40px 32px; gap:12px; }
+.warn-icon { display:none !important; }
+.warn-kicker { font-size:15px; font-weight:700; color:var(--red); }
+.warn-title { font-family:var(--fig) !important; font-size:40px; font-weight:700; line-height:1.05; color:#fff; max-width:14ch; }
+.warn-detail { font-size:18px; line-height:1.4; color:#d6d6d6; max-width:30ch; }
+.warn-dismiss { margin-top:20px; background:#fff; color:#000; border:none; border-radius:10px; padding:16px 28px; font-size:17px; font-weight:700; cursor:pointer; }
+#screen-drive.danger { animation:none !important; box-shadow:inset 0 0 0 4px var(--red) !important; }
+
+/* ═══════════ DRIVE: the cluster ═══════════ */
+#screen-drive { padding:14px 16px 16px; gap:18px; justify-content:flex-start; }
+.cl-tach { display:flex; flex-direction:column; gap:6px; }
+.cl-tach-head { display:flex; align-items:baseline; justify-content:space-between; }
+.cl-tach-rpm { font-family:var(--fig) !important; font-size:15px; color:var(--label); font-weight:500; }
+.cl-tach-rpm b { font-size:26px; font-weight:600; color:var(--text); font-variant-numeric:tabular-nums; margin-right:4px; }
+.cl-tach-x { font-size:12px; color:var(--label); }
+.cl-tach-bar { display:grid; grid-template-columns:repeat(31,1fr); gap:3px; height:30px; }
+.cl-tach-bar i { display:block; background:var(--bg3); border-radius:1px; }
+.cl-tach-bar i.redline { background:#2a0c09; }
+body.night .cl-tach-bar i.redline { background:#2a0703; }
+.cl-tach-bar i.on { background:var(--text); }
+.cl-tach-bar i.on.caution { background:var(--yellow); }
+.cl-tach-bar i.on.redline { background:var(--red); }
+.cl-tach-scale { display:grid; grid-template-columns:repeat(31,1fr); gap:3px; font-size:12px; color:var(--label); font-variant-numeric:tabular-nums; }
+.cl-tach-scale span { grid-column:span 5; }
+.cl-tach-scale span:last-child { grid-column:span 1; }
+
+.cl-main { display:grid; grid-template-columns:1fr auto; align-items:end; gap:16px; }
+.cl-speed { display:flex; align-items:baseline; gap:8px; min-width:0; }
+.cl-speed #dr-speed { font-family:var(--fig) !important; font-weight:600; font-size:clamp(104px, 34vw, 168px); line-height:.82; color:var(--text); font-variant-numeric:tabular-nums; letter-spacing:-.03em !important; }
+.cl-unit { font-size:17px; font-weight:600; color:var(--label); }
+.cl-gear { display:flex; flex-direction:column; align-items:center; gap:8px; padding-bottom:4px; }
+.cl-gear-num { font-family:var(--fig) !important; font-weight:700; font-size:64px; line-height:.85; color:var(--text); min-width:1ch; text-align:center; }
+.cl-gear-strip { display:flex; gap:4px; }
+.cl-gear-strip i { font-style:normal; font-size:14px; font-weight:700; width:18px; text-align:center; color:var(--border2); }
+.cl-gear-strip i.on { color:var(--text); }
+
+.cl-boost { display:flex; flex-direction:column; gap:6px; }
+.cl-boost #dr-boost { font-family:var(--fig) !important; font-size:24px; font-weight:600; font-variant-numeric:tabular-nums; }
+.cl-boost-track { height:8px; background:var(--bg3); border-radius:2px; overflow:hidden; }
+.cl-boost-track #dr-boost-bar { height:100%; background:var(--text); transition:width .2s; }
+.cl-boost-track #dr-boost-bar.boosting { animation:none; }
+
+.cl-gauges { display:grid; grid-template-columns:1fr 1fr; gap:22px 20px; }
+.cl-g { display:flex; flex-direction:column; gap:6px; min-width:0; }
+.cl-g-head { display:flex; align-items:baseline; justify-content:space-between; gap:8px; }
+.cl-g-name { font-size:14px; font-weight:500; color:var(--label); white-space:nowrap; }
+.cl-g-val { font-family:var(--fig) !important; font-size:28px; font-weight:600; line-height:1; color:var(--text); font-variant-numeric:tabular-nums; white-space:nowrap; }
+.cl-g-track { position:relative; height:16px; }
+.cl-g-track::before { content:""; position:absolute; left:0; right:0; top:6px; height:4px; background:var(--bg3); border-radius:2px; }
+.cl-g-band { position:absolute; top:6px; height:4px; background:var(--band); }
+.cl-g-needle { position:absolute; top:0; width:3px; height:16px; margin-left:-1px; background:var(--text); border-radius:1px; transition:left .25s ease-out; }
+.cl-g-ends { display:flex; justify-content:space-between; font-size:12px; color:var(--label); font-variant-numeric:tabular-nums; }
+.cl-g[data-state="caution"] .cl-g-val, .cl-g[data-state="caution"] .cl-g-name { color:var(--yellow); }
+.cl-g[data-state="caution"] .cl-g-needle { background:var(--yellow); }
+.cl-g[data-state="alarm"] .cl-g-val, .cl-g[data-state="alarm"] .cl-g-name { color:var(--red); }
+.cl-g[data-state="alarm"] .cl-g-needle { background:var(--red); }
+.cl-g[data-state="nodata"] .cl-g-val { color:var(--label); }
+.cl-g[data-state="nodata"] .cl-g-needle { display:none; }
+
+.cl-facts { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; background:var(--bg2); border-radius:10px; padding:12px 14px; }
+.cl-fact { display:flex; flex-direction:column; gap:2px; min-width:0; }
+.cl-fact span { font-size:13px; color:var(--label); }
+.cl-fact b { font-family:var(--fig) !important; font-size:20px; font-weight:600; color:var(--text); font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+
+.cl-msg { margin:0; font-size:17px; line-height:1.4; color:var(--text2); }
+.cl-msg b { color:var(--text); font-weight:600; margin-right:6px; }
+
+.cl-foot { display:flex; align-items:center; gap:14px; margin-top:auto; padding-top:4px; }
+.cl-score { display:flex; align-items:baseline; gap:6px; }
+.cl-score b { font-family:var(--fig) !important; font-size:28px; font-weight:700; color:var(--text); }
+.cl-score span, .cl-cond small { font-size:13px; color:var(--label); }
+.cl-cond { display:flex; flex-direction:column; min-width:0; }
+.cl-cond #dr-conditions { font-size:15px; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.cl-cond #dr-feels-like, .cl-cond #dr-wind-info { font-size:13px; color:var(--label); }
+
+#gps-prompt { margin:0 !important; background:var(--bg2) !important; border:none !important; border-radius:10px !important; padding:12px 14px !important; text-align:left !important; }
+
+/* Older tabs: flat fills instead of gradients */
+.dash-big-box::after { display:none; }
+#da-rpm-bar, #pf-rpm-bar, #t1-np-fill { background:var(--text) !important; }
+.drive-rpm-fill, .drive-boost-fill { background:var(--text); }
+.bld-power { background:var(--bg2); border-color:var(--border); }
+.show-pulse { background:var(--red); }
+#t1-np-disc { background:var(--bg3) !important; }
+.t2-approve, .t2-deny { font-size:14px; font-weight:700; border-radius:8px; padding:8px 14px; }
+
+/* A wider screen (tablet, landscape, desktop): cluster in two columns */
+@media (min-width: 760px) {
+  #screen-drive { display:none; }
+  #screen-drive.active { display:grid; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); grid-template-rows:auto auto auto 1fr; column-gap:40px; row-gap:20px; padding:24px 32px; max-width:1180px; width:100%; margin:0 auto; align-content:start; }
+  .cl-tach { grid-column:1 / -1; }
+  .cl-main { grid-column:1; grid-row:2 / span 2; }
+  .cl-boost { grid-column:1; }
+  .cl-gauges { grid-column:2; grid-row:2; }
+  .cl-facts, .cl-msg, .cl-foot, #gps-prompt { grid-column:2; }
+  .cl-speed #dr-speed { font-size:clamp(150px, 17vw, 220px); }
+}
 @media (max-width: 480px) {
-  .hdr { padding:8px 10px; }
-  .hdr-title { font-size:18px; letter-spacing:4px; }
+  .hdr { padding:10px 14px 8px; }
   .hdr-badge, #auto-badge { display:none; }
   .mode-btn { padding:6px 7px; }
-  .tab { padding:12px 12px 10px; font-size:12px; }
+  #screen-drive { padding:12px 14px 14px; gap:16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .screen.active { animation:none; }
+  .cl-g-needle, .cl-boost-track #dr-boost-bar { transition:none; }
 }
 </style>
 </head>
@@ -802,10 +871,10 @@ body.archer-offline .screens { filter:grayscale(1); opacity:.5; transition:opaci
 <!-- CRITICAL WARNING OVERLAY -->
 <div class="warn-overlay" id="warn-overlay">
   <div class="warn-icon" id="warn-icon">⚠️</div>
-  <div class="warn-kicker">WARNING</div>
+  <div class="warn-kicker">Warning</div>
   <div class="warn-title" id="warn-title">OIL PRESSURE LOW</div>
   <div class="warn-detail" id="warn-detail">PULL OVER SAFELY — DO NOT IGNORE</div>
-  <button class="warn-dismiss" onclick="dismissWarn()">ACKNOWLEDGE</button>
+  <button class="warn-dismiss" onclick="dismissWarn()">Got it</button>
 </div>
 
 <!-- NAVIGATION HUD -->
@@ -826,18 +895,22 @@ body.archer-offline .screens { filter:grayscale(1); opacity:.5; transition:opaci
 
   <!-- HEADER -->
   <div class="hdr">
-    <div class="hdr-left">
-      <div class="hdr-title">ARCHER</div>
-      <div class="hdr-vehicle" id="hdr-vehicle-name">SIERRA / SILVERADO 2500HD</div>
+    <div class="hdr-id">
+      <svg class="hdr-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21 L12 3 L21 21 L12 15.5 Z" fill="currentColor"/></svg>
+      <div class="hdr-left">
+        <div class="hdr-title">Archer</div>
+        <div class="hdr-vehicle" id="hdr-vehicle-name">SIERRA 2500HD</div>
+      </div>
     </div>
     <div class="hdr-right">
+      <span class="hdr-link" aria-live="polite"><i></i><span class="link-on">Live</span><span class="link-off">Offline</span></span>
       <span class="auto-badge" id="auto-badge">AUTO</span>
-      <span class="auto-badge" id="beamng-badge" style="display:none;color:#00e5ff;border-color:#00e5ff">BEAMNG</span>
-      <div class="mode-switcher">
-        <button class="mode-btn" id="btn-day" onclick="setMode('day')">DAY</button>
-        <button class="mode-btn active" id="btn-auto" onclick="setMode('auto')">AUTO</button>
-        <button class="mode-btn" id="btn-night" onclick="setMode('night')">DARK</button>
-        <button class="mode-btn" id="btn-red" onclick="setMode('red')">RED</button>
+      <span class="auto-badge" id="beamng-badge" style="display:none">BEAMNG</span>
+      <div class="mode-switcher" role="group" aria-label="Display mode">
+        <button class="mode-btn" id="btn-day" onclick="setMode('day')">Day</button>
+        <button class="mode-btn active" id="btn-auto" onclick="setMode('auto')">Auto</button>
+        <button class="mode-btn" id="btn-night" onclick="setMode('night')">Dark</button>
+        <button class="mode-btn" id="btn-red" onclick="setMode('red')">Red</button>
       </div>
       <div class="hdr-badge">T1 v36</div>
     </div>
@@ -846,11 +919,11 @@ body.archer-offline .screens { filter:grayscale(1); opacity:.5; transition:opaci
   <!-- PI OFFLINE BANNER — shown when Flask server is unreachable -->
   <div id="pi-offline-banner" class="offline-banner" style="display:none">
     <span class="offline-title">ARCHER OFFLINE</span>
-    <span class="offline-sub" id="pi-offline-sub">Truck link lost. Values below are frozen.</span>
+    <span class="offline-sub" id="pi-offline-sub">Lost the link to the truck. These are the last readings.</span>
   </div>
 
   <!-- SPEED LOCK BANNER -->
-  <div class="speed-lock" id="speed-lock">⚠ MOVING — TAB SWITCHING LOCKED — EYES ON ROAD</div>
+  <div class="speed-lock" id="speed-lock">Moving. Other screens open again when you slow down.</div>
 
   <!-- EASTER EGG OVERLAY -->
   <div id="ee-overlay">
@@ -885,32 +958,32 @@ body.archer-offline .screens { filter:grayscale(1); opacity:.5; transition:opaci
       <div class="t2-notify-msg" id="t2-notify-msg">Requesting Sport mode</div>
     </div>
     <div class="t2-notify-btns">
-      <button class="t2-approve" onclick="respondT2('approved')">✓ APPROVE</button>
-      <button class="t2-deny" onclick="respondT2('denied')">✗ DENY</button>
+      <button class="t2-approve" onclick="respondT2('approved')">Approve</button>
+      <button class="t2-deny" onclick="respondT2('denied')">Deny</button>
       <button onclick="dismissT2Banner()" style="background:none;border:1px solid #333;color:#444;border-radius:4px;padding:5px 10px;font-family:'IBM Plex Mono',monospace;font-size:10px;cursor:pointer;letter-spacing:1px">✕</button>
     </div>
   </div>
 
   <!-- RADAR -->
-  <div class="radar" id="radar">⚠ KA BAND — 4 BARS — AHEAD — SLOW DOWN</div>
+  <div class="radar" id="radar">Radar alert ahead. Check your speed.</div>
 
   <!-- TABS -->
   <div class="tabs">
-    <div class="tab drive-tab active" onclick="setTab('drive')">DRIVE</div>
-    <div class="tab" onclick="setTab('dash')">DASH</div>
-    <div class="tab" onclick="setTab('perf')">PERF</div>
-    <div class="tab" onclick="setTab('live')">LIVE</div>
-    <div class="tab" onclick="setTab('health')">HEALTH</div>
-    <div class="tab" onclick="setTab('launch')">LAUNCH</div>
-    <div class="tab" onclick="setTab('track')">TRACK</div>
-    <div class="tab" onclick="setTab('race')">RACE</div>
-    <div class="tab" onclick="setTab('graphs')">GRAPHS</div>
-    <div class="tab" onclick="setTab('build')">BUILD</div>
-    <div class="tab" onclick="setTab('show')">SHOW</div>
-    <div class="tab" onclick="setTab('map')">MAP</div>
-    <div class="tab" onclick="setTab('cams')">CAMS</div>
-    <div class="tab" onclick="setTab('music')">MUSIC</div>
-    <div class="tab" onclick="setTab('sys')">SYS</div>
+    <div class="tab drive-tab active" onclick="setTab('drive')">Drive</div>
+    <div class="tab" onclick="setTab('dash')">Dash</div>
+    <div class="tab" onclick="setTab('perf')">Perf</div>
+    <div class="tab" onclick="setTab('live')">Live</div>
+    <div class="tab" onclick="setTab('health')">Health</div>
+    <div class="tab" onclick="setTab('launch')">Launch</div>
+    <div class="tab" onclick="setTab('track')">Track</div>
+    <div class="tab" onclick="setTab('race')">Race</div>
+    <div class="tab" onclick="setTab('graphs')">Graphs</div>
+    <div class="tab" onclick="setTab('build')">Build</div>
+    <div class="tab" onclick="setTab('show')">Show</div>
+    <div class="tab" onclick="setTab('map')">Map</div>
+    <div class="tab" onclick="setTab('cams')">Cameras</div>
+    <div class="tab" onclick="setTab('music')">Music</div>
+    <div class="tab" onclick="setTab('sys')">System</div>
   </div>
 
   <!-- Degraded / offline mode banner — hidden when all systems nominal -->
@@ -919,113 +992,75 @@ body.archer-offline .screens { filter:grayscale(1); opacity:.5; transition:opaci
   <div class="screens">
 
     <!-- ══════════ DRIVE (safety) ══════════ -->
-    <div class="screen active" id="screen-drive" style="justify-content:space-between;gap:0;padding-bottom:6px">
-      <div class="speed-arc-wrap">
-        <!-- Speedometer arc ring — 270° gauge, filled by JS via stroke-dasharray -->
-        <svg class="speed-arc-svg" viewBox="0 0 100 100" aria-hidden="true">
-          <!-- Track -->
-          <circle cx="50" cy="50" r="42" fill="none" stroke="#1a1a1a" stroke-width="4"
-                  stroke-dasharray="198 66" stroke-dashoffset="231" stroke-linecap="round"/>
-          <!-- Fill (speed-driven) — butt linecap avoids phantom dot at 0 mph -->
-          <circle id="speed-arc-el" cx="50" cy="50" r="42" fill="none" stroke="#cc0000" stroke-width="4"
-                  stroke-dasharray="0 264" stroke-dashoffset="231" stroke-linecap="butt"/>
-        </svg>
-        <div class="drive-speed" id="dr-speed">0</div>
-        <div class="drive-speed-unit" style="position:relative;z-index:1">MPH</div>
-      </div>
+    <div class="screen active" id="screen-drive">
+      <!-- Tach: 31 segments of 200 rpm, painted redline from 5000 (built by buildTach) -->
+      <section class="cl-tach" aria-label="Engine speed">
+        <div class="cl-tach-head">
+          <span class="cl-tach-rpm"><b id="dr-rpm">750</b>rpm</span>
+        </div>
+        <div class="cl-tach-bar" id="cl-tach-bar" aria-hidden="true"></div>
+        <div class="cl-tach-scale" aria-hidden="true"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span></div>
+      </section>
 
-      <div class="drive-rpm-row">
-        <div>
-          <div class="gauge-lbl">RPM</div>
-          <div class="drive-rpm-num" id="dr-rpm">750</div>
+      <section class="cl-main">
+        <div class="cl-speed"><span id="dr-speed">0</span><span class="cl-unit">mph</span></div>
+        <div class="cl-gear" aria-label="Gear">
+          <span class="cl-gear-num" id="dr-gear">3</span>
+          <span class="cl-gear-strip" id="cl-gear-strip" aria-hidden="true"><i>1</i><i>2</i><i>3</i><i>4</i></span>
         </div>
-        <div class="drive-rpm-wrap">
-          <div class="drive-rpm-bar">
-            <div class="drive-rpm-fill" id="dr-rpm-bar" style="width:62%"></div>
-            <div class="drive-rpm-redline"></div>
-          </div>
-          <div class="gauge-ticks">
-            <span>0</span><span>2000</span><span>4000</span><span>6200</span>
-          </div>
-        </div>
-        <div class="drive-gear-box">
-          <div class="drive-gear-lbl">GEAR</div>
-          <div class="drive-gear-num" id="dr-gear">3</div>
-        </div>
-      </div>
+      </section>
 
-      <!-- Phase 1: coolant row. Phase 2+: boost row. Toggled by pollLive -->
-      <div class="drive-boost-row" id="dr-boost-row" style="display:none">
-        <div>
-          <div class="gauge-lbl">BOOST</div>
-          <div class="drive-boost-num" id="dr-boost">0 <span style="font-size:14px;color:var(--label)">PSI</span></div>
-        </div>
-        <div style="flex:1;margin:0 10px">
-          <div class="drive-boost-bar">
-            <div class="drive-boost-fill" id="dr-boost-bar" style="width:0%"></div>
-          </div>
-          <div class="gauge-ticks">
-            <span>-10</span><span>0</span><span>+15</span><span>+30</span>
-          </div>
-        </div>
-      </div>
-      <div class="drive-boost-row" id="dr-coolant-row">
-        <div>
-          <div class="gauge-lbl">COOLANT</div>
-          <div class="drive-boost-num" id="dr-coolant-big">190°F</div>
-        </div>
-        <div style="flex:1;margin:0 10px">
-          <div class="drive-boost-bar">
-            <div class="drive-boost-fill" id="dr-coolant-bar" style="width:30%;background:var(--blue)"></div>
-          </div>
-          <div class="gauge-ticks">
-            <span>100</span><span>180</span><span>210</span><span>240</span>
-          </div>
-        </div>
-      </div>
+      <!-- Supercharged builds only: pollLive shows this row -->
+      <section class="cl-boost" id="dr-boost-row" style="display:none">
+        <div class="cl-g-head"><span class="cl-g-name">Boost</span><span id="dr-boost">0 PSI</span></div>
+        <div class="cl-boost-track"><div id="dr-boost-bar" style="width:0%"></div></div>
+        <div class="cl-g-ends"><span>−10</span><span>+30 psi</span></div>
+      </section>
 
-      <div class="drive-stats">
-        <div class="drive-stat" id="dr-stat-oil">
-          <div class="drive-stat-val" id="dr-oil">205°</div>
-          <div class="drive-stat-lbl">OIL</div>
+      <!-- The Sierra's four small gauges, each with its normal band painted in -->
+      <section class="cl-gauges" aria-label="Gauges">
+        <div class="cl-g" id="cl-g-coolant" data-state="ok">
+          <div class="cl-g-head"><span class="cl-g-name">Coolant</span><span class="cl-g-val" id="dr-coolant-big">190°F</span></div>
+          <div class="cl-g-track"><span class="cl-g-band" style="left:37.5%;width:37.5%"></span><span class="cl-g-needle" id="cl-n-coolant" style="left:50%"></span></div>
+          <div class="cl-g-ends"><span>100</span><span>260°F</span></div>
         </div>
-        <div class="drive-stat" id="dr-stat-bat">
-          <div class="drive-stat-val" id="dr-bat">14.2V</div>
-          <div class="drive-stat-lbl">BATT</div>
+        <div class="cl-g" id="cl-g-oilpsi" data-state="ok">
+          <div class="cl-g-head"><span class="cl-g-name">Oil pressure</span><span class="cl-g-val" id="cl-v-oilpsi">45 psi</span></div>
+          <div class="cl-g-track"><span class="cl-g-band" style="left:25.0%;width:56.2%"></span><span class="cl-g-needle" id="cl-n-oilpsi" style="left:50%"></span></div>
+          <div class="cl-g-ends"><span>0</span><span>80 psi</span></div>
         </div>
-        <div class="drive-stat">
-          <div class="drive-stat-val" id="dr-eth">87</div>
-          <div class="drive-stat-lbl">OCT</div>
+        <div class="cl-g" id="cl-g-trans" data-state="ok">
+          <div class="cl-g-head"><span class="cl-g-name">Trans</span><span class="cl-g-val" id="cl-v-trans">160°F</span></div>
+          <div class="cl-g-track"><span class="cl-g-band" style="left:27.8%;width:38.9%"></span><span class="cl-g-needle" id="cl-n-trans" style="left:50%"></span></div>
+          <div class="cl-g-ends"><span>100</span><span>280°F</span></div>
         </div>
-        <div class="drive-stat">
-          <div class="drive-stat-val drive-stat-mode" id="dr-mode">SPORT</div>
-          <div class="drive-stat-lbl">MODE</div>
+        <div class="cl-g" id="cl-g-bat" data-state="ok">
+          <div class="cl-g-head"><span class="cl-g-name">Volts</span><span class="cl-g-val" id="dr-bat">14.2V</span></div>
+          <div class="cl-g-track"><span class="cl-g-band" style="left:50.0%;width:30.0%"></span><span class="cl-g-needle" id="cl-n-bat" style="left:50%"></span></div>
+          <div class="cl-g-ends"><span>10</span><span>16 V</span></div>
         </div>
-      </div>
+      </section>
 
-      <div style="height:1px;background:linear-gradient(90deg,transparent,#2a0000,transparent);margin:0 6px"></div>
+      <section class="cl-facts">
+        <div class="cl-fact"><span>Oil temp</span><b id="dr-oil">205°</b></div>
+        <div class="cl-fact"><span>Fuel</span><b id="dr-eth">87</b></div>
+        <div class="cl-fact"><span>Mode</span><b id="dr-mode">SPORT</b></div>
+      </section>
 
-      <div class="drive-msg">
-        <span class="drive-msg-tag">ARCHER</span>
-        <span class="drive-msg-text" id="dr-msg">3800 RPM. Boost building. Road clear.</span>
-      </div>
+      <p class="cl-msg"><b>Archer</b><span id="dr-msg">3800 RPM. Boost building. Road clear.</span></p>
 
-      <div class="drive-score-row">
-        <div class="drive-score">
-          <div class="drive-score-val" id="dr-score">A</div>
-          <div class="drive-score-lbl">SCORE</div>
-        </div>
-        <div class="drive-cond">
-          <div class="drive-cond-lbl">CONDITIONS</div>
-          <div class="drive-cond-val" id="dr-conditions">--°F — --</div>
-          <div style="font-size:10px;color:var(--text3);margin-top:2px" id="dr-feels-like"></div>
-          <div style="font-size:10px;color:var(--text3)" id="dr-wind-info"></div>
+      <div class="cl-foot">
+        <div class="cl-score"><b id="dr-score">A</b><span>drive score</span></div>
+        <div class="cl-cond">
+          <span id="dr-conditions">--°F — --</span>
+          <small id="dr-feels-like"></small>
+          <small id="dr-wind-info"></small>
         </div>
       </div>
 
       <div id="gps-prompt" style="display:none;margin:0 8px;background:#0a0a00;border:1px solid var(--yellow);border-radius:6px;padding:10px 14px;cursor:pointer;text-align:center" onclick="requestGPS()">
-        <div style="font-size:9px;color:var(--yellow);letter-spacing:3px;font-family:'IBM Plex Mono',monospace">⚠ TAP TO ENABLE GPS</div>
-        <div style="font-size:10px;color:var(--text3);margin-top:3px">Location permission required</div>
+        <div style="font-size:15px;color:var(--text);font-weight:600">Turn on location for road conditions</div>
+        <div style="font-size:10px;color:var(--text3);margin-top:3px">Tap to allow location</div>
       </div>
     </div>
 
@@ -1273,7 +1308,7 @@ body.archer-offline .screens { filter:grayscale(1); opacity:.5; transition:opaci
         <div class="launch-box"><div class="launch-val" style="color:var(--green)" id="lc-airtemp">--°F</div><div class="launch-lbl">AIR TEMP</div></div>
         <div class="launch-box"><div class="launch-val" style="color:var(--red)" id="lc-gear-ind">1ST</div><div class="launch-lbl">GEAR</div></div>
       </div>
-      <div class="launch-btn" id="launch-btn" onclick="launchControl()">⚡ LAUNCH ARMED — FLOOR IT</div>
+      <div class="launch-btn" id="launch-btn" onclick="launchControl()">Launch armed</div>
     </div>
 
     <!-- ══════════ TRACK ══════════ -->
@@ -1921,9 +1956,9 @@ function setTab(name) {
 
 function showParkedMsg() {
   const el = document.getElementById('speed-lock');
-  el.textContent = '🅿 PARK THE TRUCK TO ACCESS THIS SCREEN';
+  el.textContent = 'Park the truck to open this screen.';
   el.classList.add('on');
-  setTimeout(() => { el.textContent = '⚠ MOVING — TAB SWITCHING LOCKED — EYES ON ROAD'; el.classList.remove('on'); }, 3000);
+  setTimeout(() => { el.textContent = 'Moving. Other screens open again when you slow down.'; el.classList.remove('on'); }, 3000);
 }
 
 function flashSpeedLock() {
@@ -2082,11 +2117,11 @@ setInterval(() => {
 
 // ─── CRITICAL WARNING SYSTEM ───
 const WARNINGS = [
-  { id:'knock',  icon:'💥', title:'KNOCK DETECTED',      detail:'REDUCE THROTTLE — CHECK FUEL OCTANE',  cond: d => d.knock > 0 },
-  { id:'oil',    icon:'🛢️', title:'LOW OIL PRESSURE',    detail:'PULL OVER SAFELY — DO NOT IGNORE',     cond: d => d.oilPsi < 20 },
-  { id:'heat',   icon:'🌡️', title:'ENGINE OVERHEATING',  detail:'PULL OVER — LET ENGINE COOL',          cond: d => d.oilTemp > 230 },
-  { id:'bat',    icon:'🔋', title:'LOW BATTERY',          detail:'CHECK ALTERNATOR — CHARGE SYSTEM',    cond: d => d.battery < 11.5 },
-  { id:'boost',  icon:'💨', title:'OVERBOOST WARNING',    detail:'EASE OFF THROTTLE — CHECK TUNE',      cond: d => d.boost > 18 },
+  { id:'knock',  icon:'💥', title:'Knock detected',      detail:'Ease off the throttle. Check the fuel octane.',  cond: d => d.knock > 0 },
+  { id:'oil',    icon:'🛢️', title:'Oil pressure low',    detail:'Pull over when it is safe and shut the engine off.',     cond: d => d.oilPsi < 20 },
+  { id:'heat',   icon:'🌡️', title:'Oil temperature high',  detail:'Pull over when it is safe and let the engine cool.',          cond: d => d.oilTemp > 230 },
+  { id:'bat',    icon:'🔋', title:'Battery voltage low',          detail:'The charging system needs checking. Avoid turning the engine off.',    cond: d => d.battery < 11.5 },
+  { id:'boost',  icon:'💨', title:'Boost too high',    detail:'Ease off the throttle. Check the tune.',      cond: d => d.boost > 18 },
 ];
 let warnCooldown = {};
 
@@ -2751,7 +2786,6 @@ async function pollLive() {
     const lcBB = document.getElementById('lc-boost-box'),   lcCB = document.getElementById('lc-coolant-box');
     const tkBB = document.getElementById('tk-boost-box'),   tkCB = document.getElementById('tk-coolant-box');
     if (drBR) drBR.style.display = sc ? 'flex' : 'none';
-    if (drCR) drCR.style.display = sc ? 'none' : 'flex';
     if (daBR) daBR.style.display = sc ? 'flex' : 'none';
     if (daCR) daCR.style.display = sc ? 'none' : 'flex';
     if (lcBB) lcBB.style.display = sc ? 'flex' : 'none';
@@ -2920,6 +2954,8 @@ function update() {
   if (_statOil) _statOil.style.borderTopColor = _oilT > 225 ? 'var(--red)' : _oilT > 210 ? 'var(--yellow)' : '#1a3300';
   if (_statBat) _statBat.style.borderTopColor = _batV < 11.5 ? 'var(--red)' : _batV < 13.0 ? 'var(--yellow)' : '#003318';
 
+  updateCluster();
+
   // DASH tab
   setStyle('da-speed', Math.round(liveData.speed), 'color', 'var(--text)');
   setStyle('da-rpm', r, 'color', rColor);
@@ -3071,6 +3107,59 @@ function updateHealth() {
   hs('hl-afr-val',  'hl-afr-dot',  afr.toFixed(1) + ' ' + lbl(afrs), afrs);
 }
 
+// ─── DRIVE CLUSTER (Dec 2026 redesign) ───────────────────────
+// Reads liveData only. Thresholds are the ones the rest of this file
+// already uses (rpm 3800/5000, coolant 210/220, volts 13.0/11.5,
+// oil pressure alarm under 20); trans temp caution above 220°F.
+var CL_TACH_SEG = 31, CL_TACH_STEP = 200;
+function buildTach() {
+  const bar = document.getElementById('cl-tach-bar');
+  if (!bar || bar.children.length) return;
+  for (let i = 0; i < CL_TACH_SEG; i++) {
+    const seg = document.createElement('i');
+    const rpmAt = (i + 1) * CL_TACH_STEP;
+    if (rpmAt > 5000) seg.className = 'redline';
+    else if (rpmAt > 3800) seg.className = 'caution';
+    bar.appendChild(seg);
+  }
+}
+function clNeedle(key, val, lo, hi) {
+  const n = document.getElementById('cl-n-' + key);
+  if (!n || val == null || isNaN(val)) return;
+  n.style.left = (Math.min(1, Math.max(0, (val - lo) / (hi - lo))) * 100).toFixed(1) + '%';
+}
+function clState(key, state) {
+  const g = document.getElementById('cl-g-' + key);
+  if (g && g.dataset.state !== state) g.dataset.state = state;
+}
+function updateCluster() {
+  buildTach();
+  const bar = document.getElementById('cl-tach-bar');
+  if (bar) {
+    const lit = Math.round(Math.max(0, liveData.rpm) / CL_TACH_STEP);
+    for (let i = 0; i < bar.children.length; i++) bar.children[i].classList.toggle('on', i < lit);
+  }
+  const strip = document.getElementById('cl-gear-strip');
+  if (strip) for (const g of strip.children) g.classList.toggle('on', String(liveData.gear) === g.textContent);
+
+  const c = liveData.coolant;
+  clNeedle('coolant', c, 100, 260);
+  clState('coolant', c > 220 ? 'alarm' : c > 210 ? 'caution' : 'ok');
+
+  const p = liveData.oilPsi;
+  set('cl-v-oilpsi', Math.round(p) + ' psi');
+  clNeedle('oilpsi', p, 0, 80);
+  clState('oilpsi', p < 20 ? 'alarm' : 'ok');
+
+  const t = liveData.transTemp;
+  set('cl-v-trans', Math.round(t) + '°F');
+  clNeedle('trans', t, 100, 280);
+  clState('trans', t > 220 ? 'caution' : 'ok');
+
+  const v = liveData.battery;
+  clNeedle('bat', v, 10, 16);
+  clState('bat', v < 11.5 ? 'alarm' : v < 13.0 ? 'caution' : 'ok');
+}
 function set(id, val) { const el = document.getElementById(id); if(el) el.textContent = val; }
 function setStyle(id, val, prop, css) { const el = document.getElementById(id); if(el){el.textContent = val; el.style[prop] = css;} }
 function setWidth(id, pct) { const el = document.getElementById(id); if(el) el.style.width = pct + '%'; }
@@ -4185,17 +4274,17 @@ async function launchControl() {
   const btn = document.getElementById('launch-btn');
   if (!dragStaged) {
     dragStaged = true;
-    if (btn) { btn.textContent = '⚡ STAGED — TAP TO LAUNCH'; btn.style.color = 'var(--yellow)'; btn.style.borderColor = 'var(--yellow)'; }
+    if (btn) { btn.textContent = 'Staged. Tap to launch'; btn.style.color = 'var(--yellow)'; btn.style.borderColor = 'var(--yellow)'; }
     try { await fetch(T1BASE + '/drag/stage', {method: 'POST', headers: _csrfHeaders()}); } catch(e) {}
     setArcherMsg('Staged. Launch when ready.');
   } else {
     dragStaged = false;
-    if (btn) { btn.textContent = '🟢 TIMING — FLOOR IT'; btn.style.color = 'var(--green)'; btn.style.borderColor = 'var(--green)'; }
+    if (btn) { btn.textContent = 'Timing. Full throttle'; btn.style.color = 'var(--green)'; btn.style.borderColor = 'var(--green)'; }
     try { await fetch(T1BASE + '/drag/launch', {method: 'POST', headers: _csrfHeaders()}); } catch(e) {}
     setArcherMsg('Launch.');
     setTimeout(() => setTab('track'), 600);
     setTimeout(() => {
-      if (btn) { btn.textContent = '⚡ LAUNCH ARMED — FLOOR IT'; btn.style.color = ''; btn.style.borderColor = ''; }
+      if (btn) { btn.textContent = 'Launch armed'; btn.style.color = ''; btn.style.borderColor = ''; }
     }, 16000);
   }
 }
