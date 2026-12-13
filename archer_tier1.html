@@ -168,8 +168,9 @@ main {
   position: relative;
   min-height: 0;
   padding: 0 var(--pad) var(--pad) 0;
+  display: flex; flex-direction: column;
 }
-.screen { height: 100%; overflow-y: auto; scrollbar-width: none; }
+.screen { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; }
 .screen::-webkit-scrollbar { display: none; }
 
 /* Offline strip: steady, never blinks. */
@@ -371,9 +372,11 @@ td .note { display: block; font-size: 13px; }
 @media (prefers-reduced-motion: reduce) { .ctl:active { transform: none; } }
 
 /* ── Added screens: map, cameras, build, launch, show, voice ── */
-.nav { overflow-y: auto; scrollbar-width: none; }
-.nav::-webkit-scrollbar { display: none; }
-.nav button { min-height: 52px; font-size: 18px; flex: none; }
+/* Truck groups six parked screens behind one tab: a row of pills picks which. */
+.subnav { display: flex; gap: 6px; flex: none; background: var(--surface); border-radius: 999px; padding: 4px; width: max-content; max-width: 100%; overflow-x: auto; scrollbar-width: none; margin: 6px 0 14px; }
+.subnav::-webkit-scrollbar { display: none; }
+.subnav button { height: 48px; padding: 0 20px; border-radius: 999px; color: var(--nav-idle); font-weight: 500; white-space: nowrap; flex: none; }
+.subnav button[aria-pressed="true"] { background: var(--raised); color: var(--text); font-weight: 600; }
 .topbar .voice-btn { height: 44px; padding: 0 18px; border-radius: 999px; background: var(--invert-bg); color: var(--invert-ink); font-weight: 600; }
 
 /* Next turn on Drive: the one map thing you need while moving. */
@@ -455,8 +458,7 @@ body.moving .turn-where { display: none; }
 .btn.listening { background: var(--invert-bg); color: var(--invert-ink); }
 
 @media (max-width: 899px), (orientation: portrait) {
-  .nav { overflow-x: auto; overflow-y: hidden; }
-  .nav button { flex: none; min-width: 84px; font-size: 15px; }
+  .subnav button { height: 44px; padding: 0 16px; }
   .topbar .voice-btn, .topbar .settings-btn { padding: 0 14px; }
   .map-wrap, .launch-row { grid-template-columns: 1fr; height: auto; }
   .map-canvas { height: 52vh; }
@@ -489,15 +491,18 @@ body.moving .turn-where { display: none; }
     <button type="button" data-screen="drive" aria-current="page">Drive</button>
     <button type="button" data-screen="map">Map<span class="why" hidden>When stopped</span></button>
     <button type="button" data-screen="music">Music</button>
-    <button type="button" data-screen="cams">Cameras<span class="why" hidden>When stopped</span></button>
     <button type="button" data-screen="truck">Truck<span class="why" hidden>When stopped</span></button>
-    <button type="button" data-screen="trip">Trip<span class="why" hidden>When stopped</span></button>
-    <button type="button" data-screen="build">Build<span class="why" hidden>When stopped</span></button>
-    <button type="button" data-screen="launch">Launch<span class="why" hidden>When stopped</span></button>
-    <button type="button" data-screen="show">Show<span class="why" hidden>When stopped</span></button>
   </nav>
 
   <main>
+    <div class="subnav" id="subnav" role="group" aria-label="Truck" hidden>
+      <button type="button" data-sub="truck">Readings</button>
+      <button type="button" data-sub="trip">Trip</button>
+      <button type="button" data-sub="build">Build</button>
+      <button type="button" data-sub="cams">Cameras</button>
+      <button type="button" data-sub="launch">Launch</button>
+      <button type="button" data-sub="show">Show</button>
+    </div>
     <!-- DRIVE -->
     <section class="screen" id="screen-drive" aria-labelledby="status-line">
       <div class="offline-strip" role="status"></div>
@@ -1215,9 +1220,12 @@ function show(name) {
   screen = name;
   document.querySelectorAll('.screen').forEach(s => { s.hidden = s.id !== 'screen-' + name; });
   document.querySelectorAll('.nav button').forEach(b => {
-    if (b.dataset.screen === name) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    if (b.dataset.screen === (TRUCK_SUBS.includes(name) ? 'truck' : name)) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   });
   try { sessionStorage.setItem('archer_v2_screen', name); } catch (e) {}
+  const sub = TRUCK_SUBS.includes(name);
+  $('subnav').hidden = !sub;
+  if (sub) { truckSub = name; document.querySelectorAll('#subnav button').forEach(b => b.setAttribute('aria-pressed', b.dataset.sub === name ? 'true' : 'false')); }
   if (name === 'music') pollSpotify();
   if (name === 'map') mapOpen();
   if (name === 'cams') renderCams();
@@ -1225,7 +1233,14 @@ function show(name) {
   if (name === 'launch') renderLaunch();
   render();
 }
-document.querySelectorAll('.nav button').forEach(b => b.addEventListener('click', () => show(b.dataset.screen)));
+// The Truck tab reopens whichever of its six screens was used last.
+const TRUCK_SUBS = ['truck', 'trip', 'build', 'cams', 'launch', 'show'];
+let truckSub = 'truck';
+document.querySelectorAll('.nav button').forEach(b => b.addEventListener('click', () => {
+  if (b.dataset.screen === 'truck' && moving) { toast('The Truck screens open when you\'re stopped.'); return; }
+  show(b.dataset.screen === 'truck' ? truckSub : b.dataset.screen);
+}));
+document.querySelectorAll('#subnav button').forEach(b => b.addEventListener('click', () => show(b.dataset.sub)));
 
 let toastTimer = null;
 function toast(text) {
