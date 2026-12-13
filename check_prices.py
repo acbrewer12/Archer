@@ -1150,6 +1150,10 @@ def _is_catalog_url(url: str) -> bool:
     if re.search(r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}',
                  path, re.IGNORECASE):
         return False
+    # A single page file (e.g. /HAR-G4WA.html) → product page. Category and
+    # search pages are directory-style paths.
+    if re.search(r'\.(html?|php|aspx?)$', path, re.IGNORECASE):
+        return False
     # Cart / checkout / order pages — always a single page, never a paginated catalog.
     # Check both path and query-param names (e.g. cartIdToken, checkoutToken).
     combined = (path + '&' + parsed.query).lower()
@@ -1630,7 +1634,17 @@ def main():
                         if prices:
                             collected.extend((p, eng) for p in prices)
                         else:
-                            any_debug.append(f'catalog {url[:60]}: no prices found')
+                            # Not a catalog after all, or prices need the
+                            # full single-listing waterfall — try it as one.
+                            print('    → no catalog prices, checking as a single listing')
+                            result = check_listing(url, browser, options=opts or None)
+                            if result.sold:
+                                any_sold = result.sold
+                                break
+                            if result.price is not None:
+                                collected.append((result.price, result.engine))
+                            else:
+                                any_debug.append(f'catalog {url[:60]}: no prices found; {result.debug}')
                     else:
                         opt_label = f' [opts: {opts}]' if opts else ''
                         print(f'\n{sheet.title} row {row_idx}: listing → {url}{opt_label}')
