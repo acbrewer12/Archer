@@ -127,3 +127,71 @@ class ExactWeather(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TemperatureLog(unittest.TestCase):
+    def setUp(self):
+        import tempfile
+        self.dir = tempfile.mkdtemp()
+        self.path = os.path.join(self.dir, 'weather_log.csv')
+        f = fetcher(om_current(), om_vote(M), station('Light Rain'))
+        self.w = wx.get_exact_weather(37.6456, -91.5362, f, None, NOW, Finder([(10.0, 'KXXX', 'Near')]))
+
+    def rows(self):
+        import csv
+        with open(self.path, newline='') as f:
+            return list(csv.DictReader(f))
+
+    def test_writes_every_model_next_to_the_truck(self):
+        log = wx.TempLog(self.path)
+        self.assertTrue(log.add(self.w, 37.6456, -91.5362, truck_f=35.6, speed_mph=55, now=NOW))
+        r = self.rows()[0]
+        self.assertEqual((r['truck_f'], r['default_f'], r['speed_mph'], r['lat']), ('35.6', '40', '55', '37.65'))
+        self.assertEqual(r['ncep_nbm_conus'], '36.0'); self.assertEqual(r['station'], 'KXXX')
+
+    def test_once_per_ten_minutes(self):
+        log = wx.TempLog(self.path)
+        self.assertTrue(log.add(self.w, 37.6, -91.5, 35, 50, NOW))
+        self.assertFalse(log.add(self.w, 37.6, -91.5, 35, 50, NOW + 300))
+        self.assertTrue(log.add(self.w, 37.6, -91.5, 35, 50, NOW + 600))
+        self.assertEqual(len(self.rows()), 2)
+
+    def test_no_truck_reading_leaves_it_blank(self):
+        wx.TempLog(self.path).add(self.w, 37.6, -91.5, None, None, NOW)
+        self.assertEqual(self.rows()[0]['truck_f'], '')
+
+    def test_no_vote_writes_nothing(self):
+        w = dict(self.w, vote=None)
+        self.assertFalse(wx.TempLog(self.path).add(w, 37.6, -91.5, 35, 50, NOW))
+        self.assertFalse(os.path.exists(self.path))
+
+    def test_starts_a_new_file_when_full(self):
+        log = wx.TempLog(self.path, max_bytes=100)
+        log.add(self.w, 37.6, -91.5, 35, 50, NOW); log.add(self.w, 37.6, -91.5, 35, 50, NOW + 600)
+        self.assertTrue(os.path.exists(self.path + '.old')); self.assertEqual(len(self.rows()), 1)
+
+
+class LogReport(unittest.TestCase):
+    def setUp(self):
+        sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'tools'))
+        import weather_log_report
+        self.rep = weather_log_report
+
+    def row(self, truck, speed, default, models):
+        r = {'utc': '2026-12-15T14:00', 'truck_f': truck, 'speed_mph': speed, 'default_f': default}
+        r.update({m: models for m in M})
+        return r
+
+    def test_no_truck_sensor_says_so(self):
+        out = self.rep.report([self.row('', '', 40, 36)])
+        self.assertIn('never sent an outside temperature', out[-1])
+
+    def test_slow_rows_do_not_count_and_best_source_wins(self):
+        rows = [self.row(36, 50, 40, 36.2) for _ in range(40)] + [self.row(50, 5, 40, 36) for _ in range(40)]
+        out = '\n'.join(self.rep.report(rows))
+        self.assertIn('40 of them at 25 mph', out)
+        self.assertIn('beats Archer now by 3.8', out)
+
+    def test_close_call_keeps_archer(self):
+        out = self.rep.report([self.row(36, 50, 36.1, 36.2) for _ in range(40)])
+        self.assertIn('keep Archer as it is', out[-1])

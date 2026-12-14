@@ -21,3 +21,7 @@ roku/config/token.txt
 
 # Offline map (scripts/get_offline_map.sh puts it here)
 maps/
+
+# Weather temperature log (stays on the Pi)
+weather_log.csv
+weather_log.csv.old

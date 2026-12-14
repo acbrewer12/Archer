@@ -1244,6 +1244,7 @@ weather = {
     'source': None, 'observed_at': None, 'station': None,
 }
 import weather_exact as _wx_exact   # truck sensor, Open-Meteo 3 km, nearest fresh station
+_wx_log = _wx_exact.TempLog(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'weather_log.csv'))
 _nws_station_url  = None  # cached after first lookup
 _nws_forecast_url = None  # cached hourly forecast URL for exact coordinates
 _wu_key           = os.environ.get('WUNDERGROUND_KEY', '')
@@ -1311,7 +1312,12 @@ def get_weather():
     # Open-Meteo 3 km model, nearest official station for rain/snow if under an hour old
     try:
         truck_f = truck_state.get('outside_temp') if obd2_display.get('mode') == 'live' else None
-        return _wx_exact.get_exact_weather(lat, lon, truck_outside_f=truck_f)
+        _w = _wx_exact.get_exact_weather(lat, lon, truck_outside_f=truck_f)
+        try:   # temperature log for the week-long check (weather_log.csv beside archer.py)
+            _wx_log.add(_w, lat, lon, truck_f, truck_state.get('speed') if truck_f is not None else None)
+        except Exception as e:
+            print(f'[WEATHER] log skipped: {e}')
+        return _w
     except Exception as e:
         print(f'[WEATHER] exact source failed, using older sources: {e}')
 

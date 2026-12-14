@@ -249,6 +249,51 @@ def get_exact_weather(lat, lon, fetch=http_json, truck_outside_f=None, now=None,
     }
 
 
+
+# ── Temperature log ─────────────────────────────────────────────
+# One row every 10 minutes while Archer runs: each model's temperature next to the
+# truck's own outside reading, so a week of drives shows which source is right in
+# Salem. Read it with: python3 tools/weather_log_report.py weather_log.csv
+LOG_FIELDS = (['utc', 'lat', 'lon', 'speed_mph', 'truck_f', 'default_f']
+              + list(VOTE_MODELS) + ['vote_wet', 'vote_of', 'station', 'station_f', 'station_mi'])
+LOG_EVERY_S = 600            # one row per 10 minutes, about 150 bytes each
+LOG_MAX_BYTES = 1_000_000    # about 6 weeks of rows; then it becomes .old and starts again
+
+
+class TempLog:
+    def __init__(self, path='weather_log.csv', every=LOG_EVERY_S, max_bytes=LOG_MAX_BYTES):
+        self.path, self.every, self.max_bytes, self.last = path, every, max_bytes, 0.0
+
+    def add(self, w, lat, lon, truck_f=None, speed_mph=None, now=None):
+        """Append one row from a get_exact_weather() result. Returns True if written.
+        Rows are written even when the truck reports no outside temperature (truck_f
+        blank), so the report can say whether the truck ever sends it."""
+        import csv, os
+        now = now or time.time()
+        vote = (w or {}).get('vote')
+        if not vote or now - self.last < self.every:
+            return False
+        if os.path.exists(self.path) and os.path.getsize(self.path) > self.max_bytes:
+            os.replace(self.path, self.path + '.old')
+        new = not os.path.exists(self.path)
+        stn = w.get('station') or {}
+        row = {'utc': _dt.datetime.fromtimestamp(now, _dt.timezone.utc).strftime('%Y-%m-%dT%H:%M'),
+               'lat': f'{lat:.2f}', 'lon': f'{lon:.2f}',
+               'speed_mph': '' if speed_mph is None else round(speed_mph),
+               'truck_f': '' if truck_f is None else round(float(truck_f), 1),
+               'default_f': w.get('model_temp', ''),
+               'vote_wet': vote['wet'], 'vote_of': vote['of'],
+               'station': stn.get('id', ''), 'station_f': stn.get('temp', ''), 'station_mi': stn.get('miles', '')}
+        for m in VOTE_MODELS:
+            row[m] = vote['temps'].get(m, '')
+        with open(self.path, 'a', newline='') as f:
+            out = csv.DictWriter(f, fieldnames=LOG_FIELDS)
+            if new:
+                out.writeheader()
+            out.writerow(row)
+        self.last = now
+        return True
+
 if __name__ == '__main__':
     import sys
     lat, lon = float(sys.argv[1]), float(sys.argv[2])
