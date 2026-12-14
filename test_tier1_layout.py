@@ -224,3 +224,38 @@ class TestNoSidewaysScrollInBrowser:
                 problems.append(f'{w}x{h} {sub or screen}: {p}')
         ctx.close()
         assert not problems, '\n'.join(problems)
+
+
+def test_truck_pills_fit_two_rows_on_a_phone():
+    """Lays out the phone's Truck pills by measuring each label in the page's own Inter font.
+
+    Needs fontTools and brotli to read the woff2 file; skipped without them.
+    """
+    pytest.importorskip('brotli')
+    tt = pytest.importorskip('fontTools.ttLib')
+    from fontTools.varLib import instancer
+    html, css = _css()
+    labels = re.findall(r'<button type="button" data-sub="\w+">([^<]+)</button>', html)
+    assert len(labels) == 7
+    phone_btn = phone_nav = None
+    for media, sel, body in _blocks(css):
+        if _is_phone(media) and sel == '.subnav button':
+            phone_btn = _decls(body)
+        if _is_phone(media) and sel == '.subnav':
+            phone_nav = _decls(body)
+    side = int(re.search(r'0 (\d+)px', phone_btn['padding']).group(1))
+    gap = int(phone_nav['gap'].rstrip('px'))
+    font = instancer.instantiateVariableFont(tt.TTFont('static/fonts/inter-latin-var.woff2'), {'wght': 600})
+    cmap, hmtx, upm = font.getBestCmap(), font['hmtx'], font['head'].unitsPerEm
+    width = lambda t: sum(hmtx[cmap[ord(c)]][0] for c in t) * 16 / upm + 2 * side
+    room = PHONE_W - 2 * PHONE_PAD - 2 * 4      # main padding, then the pill bar's own 4px
+    rows, used = 1, None
+    for label in labels:                        # every label measured at the pressed weight, the widest
+        w = width(label)
+        if used is None:
+            used = w
+        elif used + gap + w <= room:
+            used += gap + w
+        else:
+            rows, used = rows + 1, w
+    assert rows <= 2, f'{rows} rows of Truck pills at {PHONE_W}px'

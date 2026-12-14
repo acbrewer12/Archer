@@ -546,7 +546,8 @@ body.moving .turn-where { display: none; }
 .btn.listening { background: var(--invert-bg); color: var(--invert-ink); }
 
 @media (max-width: 899px), (orientation: portrait) {
-  .subnav button { height: 48px; padding: 0 16px; }
+  /* 10px sides and a 4px gap fit the seven pills in two rows at 360px (row one measures 301px of 320px in Inter). */
+  .subnav button { height: 48px; padding: 0 10px; flex: 1 1 auto; }
   .request { flex-direction: column; align-items: stretch; bottom: 84px; }
   .request-btns .btn { flex: 1; }
   .topbar .voice-btn, .topbar .settings-btn { padding: 0 14px; flex: none; }
@@ -554,7 +555,7 @@ body.moving .turn-where { display: none; }
   .topbar .vehicle, .topbar .clock { display: none; }
   .topbar .pill { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   /* The seven Truck pills wrap to a second row instead of running off the side. */
-  .subnav { flex-wrap: wrap; width: auto; border-radius: 26px; overflow: visible; }
+  .subnav { flex-wrap: wrap; gap: 4px; width: auto; border-radius: 26px; overflow: visible; }
   .segmented { width: 100%; }
   .segmented button { flex: 1 1 0; min-width: 0; padding: 0 8px; }
   /* Readings: name and now on the first line, normal and highest under them. */
@@ -566,6 +567,7 @@ body.moving .turn-where { display: none; }
   .readings td.r-normal, .readings td.r-peak { font-size: 14px; font-weight: 400; color: var(--muted); margin-top: 4px; }
   .readings td.r-normal { text-align: left; }
   .readings td.r-normal::before { content: "Normal "; }
+  .readings td.r-own::before { content: none; }
   .readings td.r-peak::before { content: "Highest "; }
   .readings td.r-none { visibility: hidden; }
   .readings tr.r-short td.r-normal, .readings tr.r-short td.r-peak { display: none; }
@@ -1115,7 +1117,7 @@ async function poll() {
     takeReading('battery', d.battery);
     takeReading('oilPsi', sd.oil_pressure);
     takeReading('transTemp', sd.trans_temp);
-    for (const k of ['coolant', 'oilTemp', 'transTemp']) notePeak(k, value[k]);
+    for (const k of ['coolant', 'oilTemp', 'oilPsi', 'transTemp', 'battery']) notePeak(k, value[k]);
     notePeak('rpm', target.rpm); notePeak('boost', num(d.boost));
     noteFix(num(d.gps_lat), num(d.gps_lon), 'truck');
     updateMoving(target.speed);
@@ -1323,7 +1325,7 @@ function renderTruck(settled) {
       normal: `${R.normal[0]} to ${R.normal[1]} ${R.unit}`, peak: peaks[k] ? `${peaks[k].v.toFixed(R.dp)} ${R.unit}` : '-'});
   }
   if (d.battery_aux_live && num(d.battery_aux) != null) rows.push({name: 'Second battery', now: `${num(d.battery_aux).toFixed(1)} V`, normal: '12.4 V or more', peak: '-'});
-  rows.push({name: 'Engine speed', now: `${Math.round(target.rpm).toLocaleString()} rpm`, normal: 'Redline 5,000', peak: peaks.rpm ? `${Math.round(peaks.rpm.v).toLocaleString()} rpm` : '-'});
+  rows.push({name: 'Engine speed', now: `${Math.round(target.rpm).toLocaleString()} rpm`, normal: 'Redline 5,000', ownWords: true, peak: peaks.rpm ? `${Math.round(peaks.rpm.v).toLocaleString()} rpm` : '-'});
   if (num(d.boost) != null) rows.push({name: 'Boost', now: `${num(d.boost).toFixed(1)} psi`, normal: '-', peak: peaks.boost ? `${peaks.boost.v.toFixed(1)} psi` : '-'});
   if (num(sd.afr) != null) rows.push({name: 'Air-fuel ratio', now: num(sd.afr).toFixed(1), normal: '14.7 at cruise', peak: '-'});
   if (num(d.engine_load) != null) rows.push({name: 'Engine load', now: `${Math.round(num(d.engine_load))}%`, normal: '-', peak: '-'});
@@ -1336,7 +1338,7 @@ function renderTruck(settled) {
     if (r.word) { const n = document.createElement('span'); n.className = 'note st-' + r.state; n.textContent = r.word; td0.appendChild(n); }
     tr.appendChild(td0);
     [r.now, r.normal, r.peak].forEach((c, i) => {
-      const td = document.createElement('td'); td.className = 'num' + (i === 0 ? ' live-value' : i === 1 ? ' r-normal' : ' r-peak') + (i && c === '-' ? ' r-none' : ''); td.textContent = c; tr.appendChild(td);
+      const td = document.createElement('td'); td.className = 'num' + (i === 0 ? ' live-value' : i === 1 ? ' r-normal' + (r.ownWords ? ' r-own' : '') : ' r-peak') + (i && c === '-' ? ' r-none' : ''); td.textContent = c; tr.appendChild(td);
     });
     if (r.normal === '-' && r.peak === '-') tr.className = 'r-short';
     body.appendChild(tr);
