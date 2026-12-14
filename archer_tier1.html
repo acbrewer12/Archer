@@ -884,6 +884,7 @@ body.cl-moving #screen-drive .cl-status { font-size:20px; }
 .cl-cond { display:flex; flex-direction:column; min-width:0; }
 .cl-cond #dr-conditions { font-size:15px; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .cl-cond #dr-feels-like, .cl-cond #dr-wind-info { font-size:13px; color:var(--label); }
+.cl-cond #dr-wx-alert { font-size:13px; font-weight:600; color:var(--yellow); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 
 #gps-prompt { margin:0 !important; background:var(--bg2) !important; border:none !important; border-radius:10px !important; padding:12px 14px !important; text-align:left !important; }
 
@@ -1401,6 +1402,7 @@ body.cl-moving .nv-dest { display:none; }
           <span id="dr-conditions">--°F — --</span>
           <small id="dr-feels-like"></small>
           <small id="dr-wind-info"></small>
+          <small id="dr-wx-alert" hidden></small>
         </div>
       </div>
 
@@ -2859,6 +2861,14 @@ async function pollLive() {
     set('map-loc-label', _locLabel);
     // The truck's stored reading has no time on it, so it only places the map before this screen gets its own fix.
     if (_gpsAvail) { mapServerPos.lat = d.gps_lat; mapServerPos.lon = d.gps_lon; }
+
+    // Active NWS alerts (Winter Weather Advisory and the like), from the server
+    const wxAl = document.getElementById('dr-wx-alert');
+    if (wxAl && Array.isArray(d.weather_alerts)) {
+      const names = [...new Set(d.weather_alerts.filter(Boolean))];
+      wxAl.hidden = !names.length;
+      if (names.length) wxAl.textContent = names[0] + (names.length > 1 ? ` and ${names.length - 1} more` : '');
+    }
 
     // Weather emoji icons
     if (d.weather) {

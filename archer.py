@@ -832,7 +832,7 @@ def save_state():
         'gps_lat':           location_data.get('lat'),
         'gps_lon':           location_data.get('lon'),
         'gps_name':          location_data.get('location_name',''),
-        'weather_alerts':    [a['event'] for a in (_active_alert_ids and []) or []],
+        'weather_alerts':    [a['event'] for a in active_alerts],
         'nav_places':        nav_places,
         'vehicle_config':    vehicle_config,
         'geofences':         geofences,
@@ -2000,6 +2000,7 @@ def get_display_data():
         'weather_wind':       weather.get('wind', 0),
         'weather_age_s':      round(time.time() - weather['observed_at']) if weather.get('observed_at') else None,
         'weather_source':     weather.get('source'),
+        'weather_alerts':     [a['event'] for a in active_alerts],
         # Drive score
         'drive_score':    awareness.get('drive_quality', 100),
         # Gatekeeper / OBD security
@@ -4959,8 +4960,8 @@ vehicle_info = {
 # WEATHER RADAR FEED
 # ══════════════════════════════════════════
 def get_weather_radar_url():
-    # NWS radar for Salem MO area — Springfield MO radar
-    return 'https://radar.weather.gov/ridge/standard/KSGF_loop.gif'
+    # NWS radar for Salem MO area — St. Louis radar (KLSX, about 88 mi; Springfield's KSGF is about 105)
+    return 'https://radar.weather.gov/ridge/standard/KLSX_loop.gif'
 
 def get_detailed_weather():
     try:
@@ -5408,43 +5409,59 @@ weather_alerts = {
     'severe_storm':   False,
     'flash_flood':    False,
     'ice_storm':      False,
+    'winter':         False,   # winter storm warning or winter weather advisory
+    'wind':           False,   # high wind or wind advisory
     'last_check':     None,
 }
+active_alerts = []   # every active NWS alert here: event, headline, severity, ends
 
 def check_weather_alerts():
+    global active_alerts
     try:
-        # NWS alerts for where the truck is; Dent County (Salem) until GPS arrives
+        # NWS alerts for where the truck is; Dent County (Salem, MOZ083) until GPS arrives
         _lat, _lon = location_data.get('lat'), location_data.get('lon')
         url = (f'https://api.weather.gov/alerts/active?point={_lat:.4f},{_lon:.4f}' if _lat is not None and _lon is not None
-               else 'https://api.weather.gov/alerts/active?zone=MOZ093')
+               else 'https://api.weather.gov/alerts/active?zone=MOZ083')
         _area = location_data.get('location_name') or 'Salem'
         _req = urllib.request.Request(url, headers={'User-Agent': 'Archer/1.0 archer@ayden.dev'})
         with urllib.request.urlopen(_req, timeout=5) as r:
-            data     = json.loads(r.read())
-            features = data.get('features', [])
-            if features:
-                for f in features:
-                    props = f.get('properties', {})
-                    event = props.get('event', '').lower()
-                    if 'tornado warning' in event:
-                        weather_alerts['tornado_warn'] = True
-                        speak(f'TORNADO WARNING for {_area}. Take shelter now.')
-                    elif 'tornado watch' in event:
-                        weather_alerts['tornado_watch'] = True
-                        speak(f'Tornado watch in effect for {_area}.')
-                    elif 'severe thunderstorm' in event:
-                        weather_alerts['severe_storm'] = True
-                        speak('Severe thunderstorm warning active.')
-                    elif 'flash flood' in event:
-                        weather_alerts['flash_flood'] = True
-                        speak('Flash flood warning. Avoid low roads.')
-            else:
-                # Clear all alerts
-                for k in weather_alerts:
-                    if k != 'last_check':
-                        weather_alerts[k] = False
-            weather_alerts['last_check'] = datetime.now().strftime('%I:%M %p')
-    except:
+            features = json.loads(r.read()).get('features', [])
+        flags, found = {k: False for k in weather_alerts if k != 'last_check'}, []
+        for f in features:
+            props = f.get('properties', {})
+            if props.get('status', 'Actual') != 'Actual' or props.get('messageType') == 'Cancel':
+                continue
+            name  = props.get('event', '')
+            event = name.lower()
+            found.append({'id': f.get('id', ''), 'event': name, 'headline': props.get('headline', ''),
+                          'severity': props.get('severity', ''), 'ends': props.get('ends') or props.get('expires')})
+            key, line = None, None
+            if 'tornado warning' in event:
+                key, line = 'tornado_warn', f'TORNADO WARNING for {_area}. Take shelter now.'
+            elif 'tornado watch' in event:
+                key, line = 'tornado_watch', f'Tornado watch in effect for {_area}.'
+            elif 'severe thunderstorm' in event:
+                key, line = 'severe_storm', 'Severe thunderstorm warning active.'
+            elif 'flash flood' in event:
+                key, line = 'flash_flood', 'Flash flood warning. Avoid low roads.'
+            elif 'ice storm' in event or 'freezing' in event:
+                key, line = 'ice_storm', f'{name} for {_area}. Roads may ice over.'
+            elif 'winter' in event or 'blizzard' in event or 'snow' in event:
+                key, line = 'winter', f'{name} for {_area}. Roads may be slick.'
+            elif 'wind' in event:
+                key, line = 'wind', f'{name} for {_area}. Watch the trailer and high sides.'
+            if key:
+                flags[key] = True
+            # Speak each alert once; get_nws_alerts() shares this set, so no repeats
+            aid = found[-1]['id']
+            if aid and aid not in _active_alert_ids:
+                _active_alert_ids.add(aid)
+                if line:
+                    speak(line, alert=True)
+        weather_alerts.update(flags)
+        active_alerts = found
+        weather_alerts['last_check'] = datetime.now().strftime('%I:%M %p')
+    except Exception:
         pass
 
 def weather_alert_monitor():
