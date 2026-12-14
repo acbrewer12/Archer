@@ -1070,7 +1070,7 @@ function judge(key, settled) {
     case 'coolant':
       if (v > 220) return {state: 'alarm', word: 'Overheating', alert: `Coolant is ${f(v)}°F. Pull over when it's safe and let the engine idle.`};
       if (v > 210) return {state: 'caution', word: 'Running hot', alert: `Coolant is ${f(v)}°F, above its normal 160 to 210°F.`};
-      if (v < 160) return {state: 'cold', word: 'Warming up to 160°F'};
+      if (v < 160) return {state: 'cold', word: 'Warming up'};
       return {state: 'good', word: 'Normal'};
     case 'oilPsi':
       if (!settled) return {state: 'off', word: 'Engine off'};
@@ -1078,7 +1078,7 @@ function judge(key, settled) {
       return {state: 'good', word: 'Normal'};
     case 'transTemp':
       if (v > 220) return {state: 'caution', word: 'Running hot', alert: `Trans temp is ${f(v)}°F, above its normal 150 to 220°F. Ease off if you're towing.`};
-      if (v < 150) return {state: 'cold', word: 'Warming up to 150°F'};
+      if (v < 150) return {state: 'cold', word: 'Warming up'};
       return {state: 'good', word: 'Normal'};
     case 'battery':
       if (v < 11.5) return {state: 'alarm', word: 'Very low', alert: `Battery is ${f(v)} V. The truck may not restart.`};

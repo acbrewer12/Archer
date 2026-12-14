@@ -259,3 +259,10 @@ def test_truck_pills_fit_two_rows_on_a_phone():
         else:
             rows, used = rows + 1, w
     assert rows <= 2, f'{rows} rows of Truck pills at {PHONE_W}px'
+
+
+def test_warm_up_label_has_no_target_temperature():
+    """The truck reports only the current temperature, so the page never claims a warm-up target."""
+    html = open(PAGE, encoding='utf-8').read()
+    assert not re.search(r'Warming up to', html)
+    assert html.count("word: 'Warming up'") == 3      # coolant, trans temp, oil temp
