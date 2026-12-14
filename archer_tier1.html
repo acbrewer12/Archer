@@ -142,7 +142,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   height: 100vh;
   height: 100dvh;
   display: grid;
-  grid-template-columns: var(--rail) 1fr;
+  grid-template-columns: var(--rail) minmax(0, 1fr);
   grid-template-rows: var(--top) 1fr;
   grid-template-areas: "brand top" "nav main";
 }
@@ -200,11 +200,11 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 main {
   grid-area: main;
   position: relative;
-  min-height: 0;
+  min-height: 0; min-width: 0;
   padding: 0 var(--pad) var(--pad) 0;
   display: flex; flex-direction: column;
 }
-.screen { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; }
+.screen { flex: 1; min-height: 0; min-width: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; }
 .screen::-webkit-scrollbar { display: none; }
 
 /* Offline strip: steady, never blinks. */
@@ -272,6 +272,7 @@ body.offline .marker { background: var(--faint) !important; }
 .tach-ticks span.major { height: 8px; background: var(--muted); }
 .tach-scale { position: relative; height: 18px; margin-top: 3px; font-size: 16px; font-weight: 500; color: var(--muted); }
 .tach-scale span { position: absolute; transform: translateX(-50%); }
+.tach-scale span:first-child { transform: none; }
 /* Round tach, a choice in Settings. Half a circle, so it costs little more height than the bar. */
 .tach-dial { display: none; }
 body.dial-tach .tach-track, body.dial-tach .tach-ticks, body.dial-tach .tach-scale, body.dial-tach .tach-head { display: none; }
@@ -288,7 +289,6 @@ body.dial-tach .tach-dial { display: block; position: relative; width: 100%; max
 .tach-dial .d-read { fill: currentColor; font-family: var(--gauge-face); font-size: 40px; font-weight: 600; text-anchor: middle; }
 .tach-dial tspan { fill: currentColor; }
 .tach-dial .d-unit { fill: var(--muted); font-size: 15px; font-weight: 500; text-anchor: middle; }
-.tach-scale .x1000 { right: 0; transform: none; font-family: "Inter", system-ui, sans-serif; font-size: 12px; color: var(--faint); top: 2px; }
 
 .np-line {
   margin-top: auto; padding-top: 18px;
@@ -306,7 +306,7 @@ body.dial-tach .tach-dial { display: block; position: relative; width: 100%; max
 .vital-state { font-size: 14px; font-weight: 500; white-space: nowrap; }
 .vital-value { font-size: 38px; font-weight: 600; line-height: 1.05; }
 .vital-value small { font-size: 16px; font-weight: 500; color: var(--muted); margin-left: 3px; letter-spacing: 0; }
-.vital-row { display: grid; grid-template-columns: 112px 1fr; gap: 16px; align-items: center; margin-top: 4px; }
+.vital-row { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 16px; align-items: center; margin-top: 4px; }
 .band-track { position: relative; height: 10px; border-radius: 5px; background: var(--track); }
 .band-normal { position: absolute; top: 0; bottom: 0; background: var(--band); border-radius: 5px; }
 .marker { position: absolute; top: -5px; width: 6px; height: 20px; margin-left: -3px; border-radius: 3px; background: var(--text); }
@@ -337,7 +337,7 @@ body.moving .vital-name { font-size: 18px; }
 .panel { background: var(--surface); border-radius: var(--radius); padding: var(--pad); }
 .panel h2 { font-size: 18px; font-weight: 600; margin-bottom: 12px; }
 .panel h2 .aside { font-weight: 400; color: var(--muted); font-size: 15px; margin-left: 8px; }
-.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); margin-top: 18px; }
+.grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); margin-top: 18px; }
 .full { grid-column: 1 / -1; }
 
 table { width: 100%; border-collapse: collapse; }
@@ -347,7 +347,7 @@ th.num, td.num { text-align: right; }
 td.num { font-weight: 500; }
 td .note { display: block; font-size: 13px; }
 
-.figures { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--gap); margin-top: 18px; }
+.figures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gap); margin-top: 18px; }
 .figure { background: var(--surface); border-radius: var(--radius); padding: var(--pad); }
 .figure .k { color: var(--muted); }
 .figure .v { font-size: 44px; font-weight: 600; line-height: 1.1; margin-top: 6px; }
@@ -366,7 +366,7 @@ td .note { display: block; font-size: 13px; }
 .fuel-bar.low i { background: var(--caution); }
 
 /* ── Music ── */
-.music { display: grid; grid-template-columns: 260px 1fr; gap: 28px; align-items: center; padding-top: 6px; max-width: 1000px; }
+.music { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 28px; align-items: center; padding-top: 6px; max-width: 1000px; }
 .cover { width: 260px; height: 260px; border-radius: var(--radius); background: var(--surface); overflow: hidden; display: grid; place-items: center; color: var(--faint); }
 .cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .track-title { font-size: 34px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; }
@@ -391,7 +391,7 @@ td .note { display: block; font-size: 13px; }
 .setting:first-of-type { border-top: 0; }
 .setting .label { font-weight: 500; }
 .setting .desc { color: var(--muted); font-size: 14px; }
-.segmented { display: flex; gap: 6px; margin-top: 10px; background: var(--ground); border-radius: 999px; padding: 4px; width: max-content; }
+.segmented { display: flex; gap: 6px; margin-top: 10px; background: var(--ground); border-radius: 999px; padding: 4px; width: max-content; max-width: 100%; }
 .segmented button { height: 48px; padding: 0 20px; border-radius: 999px; color: var(--nav-idle); font-weight: 500; }
 .segmented button[aria-pressed="true"] { background: var(--raised); color: var(--text); }
 .sheet-actions { display: flex; gap: 10px; justify-content: space-between; margin-top: 18px; }
@@ -408,7 +408,7 @@ td .note { display: block; font-size: 13px; }
 /* ── Phone / narrow portrait ── */
 @media (max-width: 899px), (orientation: portrait) {
   :root { --pad: 16px; --top: 52px; }
-  .shell { grid-template-columns: 1fr; grid-template-rows: var(--top) 1fr 68px; grid-template-areas: "top" "main" "nav"; }
+  .shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: var(--top) 1fr 68px; grid-template-areas: "top" "main" "nav"; }
   .brand { display: none; }
   .topbar { gap: 12px; }
   .topbar .link, .topbar .spec { display: none; }
@@ -416,18 +416,18 @@ td .note { display: block; font-size: 13px; }
   .nav button { flex: 1; align-items: center; text-align: center; font-size: 16px; min-height: 68px; }
   .nav button .why { font-size: 12px; }
   main { padding: 0 var(--pad); }
-  .drive { grid-template-columns: 1fr; }
+  .drive { grid-template-columns: minmax(0, 1fr); }
   .speed .num { font-size: 120px; }
   body.moving .speed .num { font-size: 136px; }
   .gear-letter { font-size: 44px; }
   .status-line, .page-title { font-size: 24px; }
-  .vital-row { grid-template-columns: 96px 1fr; }
+  .vital-row { grid-template-columns: 96px minmax(0, 1fr); }
   .vital-value { font-size: 30px; }
   body.moving .vital-value { font-size: 36px; }
-  .grid-2 { grid-template-columns: 1fr; }
-  .figures { grid-template-columns: 1fr 1fr; }
+  .grid-2 { grid-template-columns: minmax(0, 1fr); }
+  .figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .figure .v { font-size: 32px; }
-  .music { grid-template-columns: 1fr; gap: 18px; }
+  .music { grid-template-columns: minmax(0, 1fr); gap: 18px; }
   .cover { width: 100%; height: auto; aspect-ratio: 1; max-width: 320px; }
   .np-line { margin-top: 14px; }
 }
@@ -494,7 +494,7 @@ body.moving .turn-where { display: none; }
 .leaflet-container { background: var(--surface) !important; font: inherit !important; }
 
 /* Cameras */
-.cams { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); margin-top: 18px; }
+.cams { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); margin-top: 18px; }
 .cam { background: var(--surface); border-radius: var(--radius); overflow: hidden; }
 .cam.wide { grid-column: 1 / -1; }
 .cam-view { position: relative; aspect-ratio: 16 / 9; background: var(--ground); display: grid; place-items: center; color: var(--muted); }
@@ -515,7 +515,7 @@ body.moving .turn-where { display: none; }
 .part .main b { font-weight: 600; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .part .main span { color: var(--muted); font-size: 14px; }
 .part .btn { height: 48px; padding: 0 14px; flex: none; }
-.form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+.form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
 .form .wide { grid-column: 1 / -1; }
 .form label { display: flex; flex-direction: column; gap: 6px; color: var(--muted); font-size: 14px; }
 .form input, .form select { flex: none; width: 100%; border-radius: 14px; }
@@ -532,7 +532,7 @@ body.moving .turn-where { display: none; }
 .splits td { padding: 9px 0; }
 
 /* Show mode */
-.show-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 18px; }
+.show-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 18px; }
 .show-grid button { height: 72px; border-radius: var(--radius-inner); background: var(--surface); font-size: 19px; font-weight: 500; }
 .show-grid button[aria-pressed="true"] { background: var(--invert-bg); color: var(--invert-ink); font-weight: 600; }
 .show-msg { margin-top: 18px; font-size: 22px; font-weight: 500; min-height: 32px; }
@@ -549,13 +549,32 @@ body.moving .turn-where { display: none; }
   .subnav button { height: 48px; padding: 0 16px; }
   .request { flex-direction: column; align-items: stretch; bottom: 84px; }
   .request-btns .btn { flex: 1; }
-  .topbar .voice-btn, .topbar .settings-btn { padding: 0 14px; }
-  .map-wrap, .launch-row { grid-template-columns: 1fr; height: auto; }
+  .topbar .voice-btn, .topbar .settings-btn { padding: 0 14px; flex: none; }
+  /* Phone top bar: the phone shows the time and the truck's name is on Settings, so only the link, Voice and Settings stay. */
+  .topbar .vehicle, .topbar .clock { display: none; }
+  .topbar .pill { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  /* The seven Truck pills wrap to a second row instead of running off the side. */
+  .subnav { flex-wrap: wrap; width: auto; border-radius: 26px; overflow: visible; }
+  .segmented { width: 100%; }
+  .segmented button { flex: 1 1 0; min-width: 0; padding: 0 8px; }
+  /* Readings: name and now on the first line, normal and highest under them. */
+  .readings, .readings thead, .readings tbody { display: block; }
+  .readings tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; padding: 11px 0; border-top: 1px solid var(--raised); }
+  .readings thead tr { border-top: 0; padding: 0 0 8px; }
+  .readings th:nth-child(n+3) { display: none; }
+  .readings th, .readings td { padding: 0; border-top: 0; }
+  .readings td.r-normal, .readings td.r-peak { font-size: 14px; font-weight: 400; color: var(--muted); margin-top: 4px; }
+  .readings td.r-normal { text-align: left; }
+  .readings td.r-normal::before { content: "Normal "; }
+  .readings td.r-peak::before { content: "Highest "; }
+  .readings td.r-none { visibility: hidden; }
+  .readings tr.r-short td.r-normal, .readings tr.r-short td.r-peak { display: none; }
+  .map-wrap, .launch-row { grid-template-columns: minmax(0, 1fr); height: auto; }
   .map-canvas { height: 52vh; }
-  .cams { grid-template-columns: 1fr; }
+  .cams { grid-template-columns: minmax(0, 1fr); }
   .cam.wide .cam-view { height: auto; aspect-ratio: 16 / 9; }
-  .show-grid { grid-template-columns: 1fr 1fr; }
-  .form { grid-template-columns: 1fr; }
+  .show-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .form { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) { .launch-btn:active { transform: none; } }
 </style>
@@ -629,7 +648,7 @@ body.moving .turn-where { display: none; }
               <span class="tach-fill" id="tach-fill"></span>
             </div>
             <div class="tach-ticks" id="tach-ticks" aria-hidden="true"></div>
-            <div class="tach-scale" id="tach-scale" aria-hidden="true"><span class="x1000">x1000 rpm</span></div>
+            <div class="tach-scale" id="tach-scale" aria-hidden="true"></div>
             <div class="tach-dial" id="tach-dial" role="img" aria-label="Engine speed">
               <svg viewBox="0 0 300 162" aria-hidden="true">
                 <path class="d-track" d="M 30 150 A 120 120 0 0 1 270 150"></path>
@@ -660,7 +679,7 @@ body.moving .turn-where { display: none; }
         <div class="grid-2">
           <div class="panel full">
             <h2>Every reading <span class="aside" id="peaks-since"></span></h2>
-            <table>
+            <table class="readings">
               <thead><tr><th>Reading</th><th class="num">Now</th><th class="num">Normal</th><th class="num">Highest</th></tr></thead>
               <tbody id="readings-body"></tbody>
             </table>
@@ -1284,7 +1303,7 @@ function renderFuelVital() {
     addTicks(el, 0, 100, 25, ['E', 'F']);
     $('vitals').appendChild(el);
   }
-  const pct = num(d.fuel_pct), range = num(d.fuel_range), gal = num(d.fuel_gal);
+  const pct = num(d.fuel_pct), range = num(d.fuel_range) > 0 ? num(d.fuel_range) : null, gal = num(d.fuel_gal);
   const st = el.querySelector('.vital-state'), mk = el.querySelector('.marker');
   if (pct == null) { setValue(el.querySelector('.vital-value'), '-'); st.textContent = 'No reading'; st.className = 'vital-state st-off'; mk.hidden = true; return; }
   setValue(el.querySelector('.vital-value'), String(Math.round(pct)), '%');
@@ -1317,8 +1336,9 @@ function renderTruck(settled) {
     if (r.word) { const n = document.createElement('span'); n.className = 'note st-' + r.state; n.textContent = r.word; td0.appendChild(n); }
     tr.appendChild(td0);
     [r.now, r.normal, r.peak].forEach((c, i) => {
-      const td = document.createElement('td'); td.className = 'num' + (i === 0 ? ' live-value' : ''); td.textContent = c; tr.appendChild(td);
+      const td = document.createElement('td'); td.className = 'num' + (i === 0 ? ' live-value' : i === 1 ? ' r-normal' : ' r-peak') + (i && c === '-' ? ' r-none' : ''); td.textContent = c; tr.appendChild(td);
     });
+    if (r.normal === '-' && r.peak === '-') tr.className = 'r-short';
     body.appendChild(tr);
   }
   $('peaks-since').textContent = `highest since ${fmtTime(pageOpenedAt)}`;
@@ -1363,7 +1383,7 @@ function renderTruck(settled) {
     row.append(main, p); ml.appendChild(row);
   }
 
-  const fc = faults.length, odo = num(d.odometer);
+  const fc = faults.length, odo = num(d.odometer) > 0 ? num(d.odometer) : null;
   $('truck-sub').textContent = `${fc ? fc + ' fault code' + (fc === 1 ? '' : 's') : 'No fault codes'}` +
     (down ? `, ${down} module${down === 1 ? '' : 's'} not answering` : '') +
     (odo != null ? ` · ${Math.round(odo).toLocaleString()} mi on the odometer` : '');
@@ -1382,11 +1402,11 @@ function renderTrip() {
   setValue($('tank-gal'), n(d.fuel_gal, 1), `gal · ${pct != null ? Math.round(pct) : '-'}%`);
   $('tank-fill').style.width = Math.max(0, Math.min(100, pct || 0)) + '%';
   $('tank-bar').classList.toggle('low', !!d.fuel_low);
-  $('tank-range').textContent = num(d.fuel_range) != null ? `About ${Math.round(num(d.fuel_range))} mi left${d.fuel_low ? '. Fuel is low.' : ''}` : '';
+  $('tank-range').textContent = num(d.fuel_range) > 0 ? `About ${Math.round(num(d.fuel_range))} mi left${d.fuel_low ? '. Fuel is low.' : ''}` : '';
   $('best-060').textContent = num(d.best_060) > 0 ? `${n(d.best_060, 2)} s` : 'No run yet';
   $('best-qm').textContent = num(d.drag_best_et) ? `${n(d.drag_best_et, 2)} s` : 'No run yet';
   $('best-qm-mph').textContent = num(d.drag_best_mph) ? `at ${Math.round(num(d.drag_best_mph))} mph` : '';
-  $('odometer').textContent = num(d.odometer) != null ? `${Math.round(num(d.odometer)).toLocaleString()} mi` : '-';
+  $('odometer').textContent = num(d.odometer) > 0 ? `${Math.round(num(d.odometer)).toLocaleString()} mi` : '-';
 }
 
 // Speed and rpm glide between polls; everything else changes on the poll.
@@ -1398,8 +1418,8 @@ for (let r = 0; r <= TACH_MAX; r += 500) {
   $('tach-ticks').appendChild(t);
   if (!(r % 1000)) {
     const n = document.createElement('span');
-    n.textContent = String(r / 1000); n.style.left = (r / TACH_MAX * 100) + '%';
-    $('tach-scale').insertBefore(n, $('tach-scale').lastChild);
+    n.textContent = r ? (r / 1000) + 'k' : '0'; n.style.left = (r / TACH_MAX * 100) + '%';
+    $('tach-scale').appendChild(n);
   }
 }
 $('tach-caution').style.left = (3800 / TACH_MAX * 100) + '%';
