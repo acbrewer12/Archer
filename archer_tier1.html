@@ -10,8 +10,11 @@
 /* Archer v2. A fresh design, built from scratch (Dec 2026).
    Style: true black, flat. Surfaces are separated by lightness only (no shadows,
    no glow). Numbers are white; colour is only ever a state: normal, cold,
-   caution, alarm, and the words always say the state too. The typeface is
-   stored on the Pi so it shows with no signal. */
+   caution, alarm, and the words always say the state too. The typefaces are
+   stored on the Pi so they show with no signal.
+   Truck look: numbers are set in a condensed gauge face (Barlow Semi Condensed),
+   and every reading sits on a scale with tick marks and end numbers, like the
+   gauges in the GMT800 cluster. Fuel reads E to F. */
 @font-face {
   font-family: "Inter";
   src: url("/static/fonts/inter-latin-var.woff2") format("woff2");
@@ -19,8 +22,12 @@
   font-style: normal;
   font-display: swap;
 }
+@font-face { font-family: "Barlow Semi Condensed"; src: url("/static/fonts/barlow-semi-condensed-500.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Barlow Semi Condensed"; src: url("/static/fonts/barlow-semi-condensed-600.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Barlow Semi Condensed"; src: url("/static/fonts/barlow-semi-condensed-700.woff2") format("woff2"); font-weight: 700; font-display: swap; }
 
 :root, [data-theme="dark"] {
+  --gauge-face: "Barlow Semi Condensed", "Inter", system-ui, sans-serif;
   --ground: #000000;
   --surface: #111111;
   --raised: #2a2a2a;
@@ -133,6 +140,12 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 }
 .topbar .vehicle { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .topbar .link { color: var(--muted); white-space: nowrap; }
+.topbar .spec { color: var(--faint); white-space: nowrap; font-family: var(--gauge-face); font-weight: 500; font-size: 17px; }
+/* Gauge face: numbers only. Words stay in Inter. */
+.speed .num, .gear-letter, .gear-strip span, .tach-head .val, .tach-scale, .vital-value,
+.figure .v, .turn-dist, .topbar .clock, .scale-words .end {
+  font-family: var(--gauge-face); font-variant-numeric: tabular-nums;
+}
 .topbar .spacer { flex: 1; }
 .topbar .clock { font-weight: 500; font-size: 18px; white-space: nowrap; }
 .topbar .settings-btn {
@@ -211,10 +224,10 @@ body.offline .marker { background: var(--faint) !important; }
 
 .speed-row { display: flex; align-items: flex-end; gap: 28px; margin-top: 18px; }
 .speed { display: flex; align-items: baseline; gap: 10px; }
-.speed .num { font-size: 152px; font-weight: 600; line-height: 0.82; letter-spacing: -0.05em; }
+.speed .num { font-size: 168px; font-weight: 600; line-height: 0.82; letter-spacing: -0.02em; }
 .speed .unit { font-size: 22px; color: var(--muted); font-weight: 500; }
 .gearbox { display: flex; flex-direction: column; gap: 10px; padding-bottom: 6px; }
-.gear-letter { font-size: 56px; font-weight: 600; line-height: 0.9; letter-spacing: -0.03em; }
+.gear-letter { font-size: 64px; font-weight: 600; line-height: 0.9; }
 .gear-strip { display: flex; gap: 4px; }
 .gear-strip span {
   width: 30px; height: 30px; border-radius: 8px;
@@ -226,14 +239,19 @@ body.offline .marker { background: var(--faint) !important; }
 .tach { margin-top: 26px; }
 .tach-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
 .tach-head .label { color: var(--muted); }
-.tach-head .val { font-size: 28px; font-weight: 600; letter-spacing: -0.02em; }
+.tach-head .val { font-size: 32px; font-weight: 600; }
 .tach-head .val small { font-size: 15px; color: var(--muted); font-weight: 500; margin-left: 4px; }
 .tach-track { position: relative; height: 18px; border-radius: 6px; background: var(--track); overflow: hidden; }
 .tach-zone { position: absolute; top: 0; bottom: 0; }
 .tach-zone.caution { background: var(--caution); opacity: 0.28; }
 .tach-zone.red { background: var(--alarm); opacity: 0.45; }
 .tach-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--text); border-radius: 6px 0 0 6px; }
-.tach-scale { display: flex; justify-content: space-between; margin-top: 6px; font-size: 13px; color: var(--faint); }
+.tach-ticks { position: relative; height: 8px; margin-top: 3px; }
+.tach-ticks span { position: absolute; top: 0; width: 2px; height: 5px; margin-left: -1px; background: var(--faint); }
+.tach-ticks span.major { height: 8px; background: var(--muted); }
+.tach-scale { position: relative; height: 18px; margin-top: 3px; font-size: 16px; font-weight: 500; color: var(--muted); }
+.tach-scale span { position: absolute; transform: translateX(-50%); }
+.tach-scale .x1000 { right: 0; transform: none; font-family: "Inter", system-ui, sans-serif; font-size: 12px; color: var(--faint); top: 2px; }
 
 .np-line {
   margin-top: auto; padding-top: 18px;
@@ -249,13 +267,18 @@ body.offline .marker { background: var(--faint) !important; }
 .vital-head { display: flex; align-items: baseline; gap: 10px; }
 .vital-name { color: var(--muted); flex: 1; white-space: nowrap; }
 .vital-state { font-size: 14px; font-weight: 500; white-space: nowrap; }
-.vital-value { font-size: 34px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.05; }
+.vital-value { font-size: 38px; font-weight: 600; line-height: 1.05; }
 .vital-value small { font-size: 16px; font-weight: 500; color: var(--muted); margin-left: 3px; letter-spacing: 0; }
 .vital-row { display: grid; grid-template-columns: 112px 1fr; gap: 16px; align-items: center; margin-top: 4px; }
 .band-track { position: relative; height: 10px; border-radius: 5px; background: var(--track); }
 .band-normal { position: absolute; top: 0; bottom: 0; background: var(--band); border-radius: 5px; }
 .marker { position: absolute; top: -5px; width: 6px; height: 20px; margin-left: -3px; border-radius: 3px; background: var(--text); }
-.band-words { font-size: 13px; color: var(--faint); margin-top: 5px; text-align: right; }
+.ticks { position: relative; height: 7px; margin-top: 2px; }
+.ticks span { position: absolute; top: 0; width: 2px; height: 4px; margin-left: -1px; background: var(--faint); }
+.ticks span.end { height: 7px; background: var(--muted); }
+.scale-words { display: flex; align-items: baseline; gap: 8px; margin-top: 2px; font-size: 13px; color: var(--faint); }
+.scale-words .end { font-size: 15px; font-weight: 500; color: var(--muted); }
+.band-words { flex: 1; text-align: center; }
 
 .st-good { color: var(--good); } .mk-good { background: var(--good); }
 .st-cold { color: var(--cold); } .mk-cold { background: var(--cold); }
@@ -264,9 +287,10 @@ body.offline .marker { background: var(--faint) !important; }
 .st-off, .st-doubt { color: var(--faint); } .mk-off, .mk-doubt { background: var(--faint); }
 
 /* Moving: fewer words, bigger numbers. */
-body.moving .status-sub, body.moving .band-words, body.moving .np-line { display: none; }
-body.moving .speed .num { font-size: 176px; }
-body.moving .vital-value { font-size: 42px; }
+body.moving .status-sub, body.moving .scale-words, body.moving .np-line { display: none; }
+body.moving .vital { padding: 11px 0; }
+body.moving .speed .num { font-size: 192px; }
+body.moving .vital-value { font-size: 46px; }
 body.moving .vital-name { font-size: 18px; }
 
 /* ── Shared parked screens ── */
@@ -289,7 +313,7 @@ td .note { display: block; font-size: 13px; }
 .figures { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--gap); margin-top: 18px; }
 .figure { background: var(--surface); border-radius: var(--radius); padding: var(--pad); }
 .figure .k { color: var(--muted); }
-.figure .v { font-size: 40px; font-weight: 600; letter-spacing: -0.03em; line-height: 1.1; margin-top: 6px; }
+.figure .v { font-size: 44px; font-weight: 600; line-height: 1.1; margin-top: 6px; }
 .figure .v small { font-size: 16px; color: var(--muted); font-weight: 500; letter-spacing: 0; margin-left: 4px; }
 .figure .s { color: var(--faint); font-size: 14px; margin-top: 4px; }
 
@@ -349,7 +373,7 @@ td .note { display: block; font-size: 13px; }
   .shell { grid-template-columns: 1fr; grid-template-rows: var(--top) 1fr 68px; grid-template-areas: "top" "main" "nav"; }
   .brand { display: none; }
   .topbar { gap: 12px; }
-  .topbar .link { display: none; }
+  .topbar .link, .topbar .spec { display: none; }
   .nav { flex-direction: row; padding: 0 8px env(safe-area-inset-bottom); gap: 0; background: var(--ground); }
   .nav button { flex: 1; align-items: center; text-align: center; font-size: 16px; min-height: 68px; }
   .nav button .why { font-size: 12px; }
@@ -382,7 +406,7 @@ td .note { display: block; font-size: 13px; }
 /* Next turn on Drive: the one map thing you need while moving. */
 .turn { margin-top: 14px; padding: 14px 18px; border-radius: var(--radius-inner); background: var(--surface); display: flex; gap: 16px; align-items: center; }
 .turn-text { flex: 1; min-width: 0; }
-.turn-dist { font-size: 30px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; }
+.turn-dist { font-size: 34px; font-weight: 600; line-height: 1.1; }
 .turn-what { font-size: 18px; font-weight: 500; margin-top: 2px; }
 .turn-where { color: var(--muted); font-size: 14px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .turn .btn { height: 44px; flex: none; }
@@ -479,6 +503,7 @@ body.moving .turn-where { display: none; }
 
   <header class="topbar">
     <span class="vehicle" id="vehicle-name">Sierra 2500HD</span>
+    <span class="spec" id="vehicle-spec">6.0L V8 · 4L80E · 4x4</span>
     <span class="pill" id="link-pill" role="status" aria-live="polite">Connecting</span>
     <span class="link" id="link-detail"></span>
     <span class="spacer"></span>
@@ -536,7 +561,8 @@ body.moving .turn-where { display: none; }
               <span class="tach-zone red" id="tach-red"></span>
               <span class="tach-fill" id="tach-fill"></span>
             </div>
-            <div class="tach-scale" aria-hidden="true"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span></div>
+            <div class="tach-ticks" id="tach-ticks" aria-hidden="true"></div>
+            <div class="tach-scale" id="tach-scale" aria-hidden="true"><span class="x1000">x1000 rpm</span></div>
           </div>
 
           <p class="np-line" id="np-line" hidden><span>Playing</span><b id="np-line-text"></b></p>
@@ -827,11 +853,11 @@ const csrfHeaders = () => ({'Content-Type': 'application/json', 'X-CSRF-Token': 
 // ── Readings: scale, normal range and rules for each one ──
 // Thresholds are Archer's (GMT800 6.0L / 4L80E), unchanged from the current design.
 const READINGS = {
-  coolant:   {name: 'Coolant', unit: '°F', min: 100, max: 260, normal: [160, 210], dp: 0},
-  oilPsi:    {name: 'Oil pressure', unit: 'psi', min: 0, max: 80, normal: [20, 65], dp: 0},
-  transTemp: {name: 'Trans temp', unit: '°F', min: 80, max: 260, normal: [150, 220], dp: 0},
-  battery:   {name: 'Battery', unit: 'V', min: 10, max: 16, normal: [13, 14.8], dp: 1},
-  oilTemp:   {name: 'Oil temp', unit: '°F', min: 100, max: 280, normal: [180, 230], dp: 0},
+  coolant:   {name: 'Coolant', unit: '°F', min: 100, max: 260, step: 20, normal: [160, 210], dp: 0},
+  oilPsi:    {name: 'Oil pressure', unit: 'psi', min: 0, max: 80, step: 10, normal: [20, 65], dp: 0},
+  transTemp: {name: 'Trans temp', unit: '°F', min: 80, max: 260, step: 20, normal: [150, 220], dp: 0},
+  battery:   {name: 'Battery', unit: 'V', min: 10, max: 16, step: 1, normal: [13, 14.8], dp: 1},
+  oilTemp:   {name: 'Oil temp', unit: '°F', min: 100, max: 280, step: 20, normal: [180, 230], dp: 0},
 };
 const DRIVE_VITALS = ['coolant', 'oilPsi', 'transTemp', 'battery'];
 
@@ -1005,13 +1031,27 @@ function vitalNode(key) {
     '<div class="vital-head"><span class="vital-name"></span><span class="vital-state"></span></div>' +
     '<div class="vital-row"><div class="vital-value live-value"></div>' +
     '<div><div class="band-track"><span class="band-normal"></span><span class="marker"></span></div>' +
-    '<div class="band-words"></div></div></div>';
+    '<div class="ticks"></div><div class="scale-words"><span class="end"></span><span class="band-words"></span><span class="end"></span></div></div></div>';
+  addTicks(el, R.min, R.max, R.step, [String(R.min), String(R.max)]);
   const band = el.querySelector('.band-normal');
   band.style.left = lo + '%'; band.style.width = (hi - lo) + '%';
   el.querySelector('.vital-name').textContent = R.name;
   el.querySelector('.band-words').textContent = `Normal ${R.normal[0]} to ${R.normal[1]} ${R.unit}`;
   $('vitals').appendChild(el);
   return el;
+}
+
+// Cluster-style scale: a tick at each step, taller at the ends, end numbers under it.
+function addTicks(el, min, max, step, ends) {
+  const box = el.querySelector('.ticks');
+  for (let v = min; v <= max + 1e-9; v += step) {
+    const t = document.createElement('span');
+    if (Math.abs(v - min) < 1e-9 || Math.abs(v - max) < 1e-9) t.className = 'end';
+    t.style.left = ((v - min) / (max - min) * 100) + '%';
+    box.appendChild(t);
+  }
+  const e = el.querySelectorAll('.scale-words .end');
+  e[0].textContent = ends[0]; e[1].textContent = ends[1];
 }
 
 function setValue(el, text, unit) {
@@ -1085,7 +1125,9 @@ function renderFuelVital() {
   if (!el) {
     el = document.createElement('div'); el.className = 'vital'; el.id = 'v-fuel';
     el.innerHTML = '<div class="vital-head"><span class="vital-name">Fuel</span><span class="vital-state"></span></div>' +
-      '<div class="vital-row"><div class="vital-value live-value"></div><div><div class="band-track"><span class="marker"></span></div><div class="band-words"></div></div></div>';
+      '<div class="vital-row"><div class="vital-value live-value"></div><div><div class="band-track"><span class="marker"></span></div>' +
+      '<div class="ticks"></div><div class="scale-words"><span class="end"></span><span class="band-words"></span><span class="end"></span></div></div></div>';
+    addTicks(el, 0, 100, 25, ['E', 'F']);
     $('vitals').appendChild(el);
   }
   const pct = num(d.fuel_pct), range = num(d.fuel_range), gal = num(d.fuel_gal);
@@ -1195,6 +1237,17 @@ function renderTrip() {
 
 // Speed and rpm glide between polls; everything else changes on the poll.
 const TACH_MAX = 6200;
+for (let r = 0; r <= TACH_MAX; r += 500) {
+  const t = document.createElement('span');
+  t.className = r % 1000 ? '' : 'major';
+  t.style.left = (r / TACH_MAX * 100) + '%';
+  $('tach-ticks').appendChild(t);
+  if (!(r % 1000)) {
+    const n = document.createElement('span');
+    n.textContent = String(r / 1000); n.style.left = (r / TACH_MAX * 100) + '%';
+    $('tach-scale').insertBefore(n, $('tach-scale').lastChild);
+  }
+}
 $('tach-caution').style.left = (3800 / TACH_MAX * 100) + '%';
 $('tach-caution').style.width = (1200 / TACH_MAX * 100) + '%';
 $('tach-red').style.left = (5000 / TACH_MAX * 100) + '%';
