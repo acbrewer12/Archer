@@ -403,6 +403,32 @@ td .note { display: block; font-size: 13px; }
 .subnav button[aria-pressed="true"] { background: var(--raised); color: var(--text); font-weight: 600; }
 .topbar .voice-btn { height: 44px; padding: 0 18px; border-radius: 999px; background: var(--invert-bg); color: var(--invert-ink); font-weight: 600; }
 
+/* Passenger request: one card at the bottom of any screen, answered in one tap. */
+.request {
+  position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 25;
+  width: min(680px, calc(100% - 32px)); background: var(--raised); border-radius: var(--radius);
+  padding: 16px 18px; display: flex; gap: 16px; align-items: center;
+}
+.request-text { flex: 1; min-width: 0; }
+.request-from { color: var(--muted); font-size: 15px; display: flex; gap: 10px; }
+.request-msg { font-size: 22px; font-weight: 600; line-height: 1.2; margin-top: 2px; overflow-wrap: anywhere; }
+.request-btns { display: flex; gap: 8px; flex: none; }
+.request .btn { height: 52px; }
+.request .btn.quiet { background: transparent; color: var(--muted); padding: 0 12px; }
+
+/* System: sign-in code, invites, devices, requests and the log. */
+.code { font-family: var(--gauge-face); font-variant-numeric: tabular-nums; font-size: 56px; font-weight: 600; letter-spacing: 0.08em; line-height: 1.1; }
+.code.off { color: var(--faint); }
+.sys-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+.sys-row select { height: 48px; padding: 0 16px; border-radius: 999px; border: 0; background: var(--ground); color: var(--text); font: inherit; }
+.tag { font-size: 14px; font-weight: 500; white-space: nowrap; }
+.log { margin-top: 12px; max-height: 320px; overflow-y: auto; background: var(--ground); border-radius: var(--radius-inner); padding: 8px 14px; font-size: 14px; }
+.log-row { display: flex; gap: 12px; padding: 6px 0; border-top: 1px solid var(--surface); }
+.log-row:first-child { border-top: 0; }
+.log-row time { color: var(--faint); font-variant-numeric: tabular-nums; flex: none; min-width: 68px; }
+.log-row .lvl { flex: none; min-width: 64px; font-weight: 500; }
+.log-row .msg { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+
 /* Next turn on Drive: the one map thing you need while moving. */
 .turn { margin-top: 14px; padding: 14px 18px; border-radius: var(--radius-inner); background: var(--surface); display: flex; gap: 16px; align-items: center; }
 .turn-text { flex: 1; min-width: 0; }
@@ -483,6 +509,8 @@ body.moving .turn-where { display: none; }
 
 @media (max-width: 899px), (orientation: portrait) {
   .subnav button { height: 44px; padding: 0 16px; }
+  .request { flex-direction: column; align-items: stretch; bottom: 84px; }
+  .request-btns .btn { flex: 1; }
   .topbar .voice-btn, .topbar .settings-btn { padding: 0 14px; }
   .map-wrap, .launch-row { grid-template-columns: 1fr; height: auto; }
   .map-canvas { height: 52vh; }
@@ -527,6 +555,7 @@ body.moving .turn-where { display: none; }
       <button type="button" data-sub="cams">Cameras</button>
       <button type="button" data-sub="launch">Launch</button>
       <button type="button" data-sub="show">Show</button>
+      <button type="button" data-sub="system">System</button>
     </div>
     <!-- DRIVE -->
     <section class="screen" id="screen-drive" aria-labelledby="status-line">
@@ -792,7 +821,72 @@ body.moving .turn-where { display: none; }
         <p class="show-msg" id="show-msg" role="status"></p>
       </div>
     </section>
+    <!-- SYSTEM -->
+    <section class="screen" id="screen-system" hidden aria-labelledby="system-title">
+      <div class="page">
+        <h1 class="page-title" id="system-title">System</h1>
+        <p class="page-sub" id="system-sub">Sign-in code, invites, devices, passenger requests and Archer's log. Parked only.</p>
+        <div class="grid-2">
+          <div class="panel">
+            <h2>Sign-in code</h2>
+            <div class="code off live-value" id="code-now">------</div>
+            <p class="page-sub" id="code-status">Loading</p>
+            <p class="page-sub" id="code-auto" hidden>On by itself until a main phone is registered.</p>
+            <div class="sys-row">
+              <button class="btn" type="button" id="code-toggle">Turn on</button>
+              <button class="btn" type="button" id="code-new">New code</button>
+            </div>
+          </div>
+          <div class="panel">
+            <h2>Invite someone</h2>
+            <p class="page-sub">Makes a code that works once.</p>
+            <div class="sys-row">
+              <select id="inv-tier" aria-label="Access level"><option value="2">Tier 2</option><option value="3">Tier 3</option></select>
+              <button class="btn" type="button" id="inv-make">Make code</button>
+            </div>
+            <div class="code" id="inv-code" hidden></div>
+          </div>
+          <div class="panel">
+            <h2>Devices <span class="aside" id="dev-count"></span></h2>
+            <div id="dev-list"><p class="page-sub">Loading</p></div>
+          </div>
+          <div class="panel">
+            <h2>Passenger requests <span class="aside">this session</span></h2>
+            <div id="req-log"><p class="page-sub">No requests yet.</p></div>
+          </div>
+          <div class="panel full">
+            <h2>Log <span class="aside" id="log-count"></span></h2>
+            <div class="sys-row">
+              <div class="segmented" id="log-filter" role="group" aria-label="Show">
+                <button type="button" data-f="all" aria-pressed="true">All</button>
+                <button type="button" data-f="error" aria-pressed="false">Errors</button>
+                <button type="button" data-f="warn" aria-pressed="false">Warnings</button>
+                <button type="button" data-f="info" aria-pressed="false">Info</button>
+              </div>
+            </div>
+            <div class="field">
+              <input type="search" id="log-search" placeholder="Search the log" aria-label="Search the log">
+              <button class="btn" type="button" id="log-refresh">Refresh</button>
+              <button class="btn" type="button" id="log-download">Download</button>
+            </div>
+            <div class="log" id="log-out"></div>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
+
+  <div class="request" id="request" role="region" aria-label="Passenger request" aria-live="polite" hidden>
+    <div class="request-text">
+      <div class="request-from"><span id="req-from"></span><span id="req-more"></span></div>
+      <div class="request-msg" id="req-msg"></div>
+    </div>
+    <div class="request-btns">
+      <button class="btn primary" type="button" id="req-approve">Approve</button>
+      <button class="btn" type="button" id="req-deny">Deny</button>
+      <button class="btn quiet" type="button" id="req-later">Later</button>
+    </div>
+  </div>
 </div>
 
 <div class="sheet-backdrop" id="sheet" hidden>
@@ -838,7 +932,8 @@ body.moving .turn-where { display: none; }
 // ─────────────────────────────────────────────────────────────
 // Archer v2. It never changes how the truck runs. What it sends:
 // music controls, voice commands, directions requests, build-list
-// edits, drag-timer stage and launch, show mode and sign-out.
+// edits, drag-timer stage and launch, show mode, answers to passenger
+// requests, sign-in code and invite changes, and sign-out.
 // ─────────────────────────────────────────────────────────────
 
 const $ = id => document.getElementById(id);
@@ -923,7 +1018,7 @@ let d = null;                 // last /display_data answer
 const target = {speed: 0, rpm: 0}, shown = {speed: 0, rpm: 0};
 let fails = 0, lastLiveAt = null, offline = false;
 let moving = false, screen = 'drive';
-const LOCKED = ['truck', 'trip', 'map', 'cams', 'build', 'launch', 'show'];
+const LOCKED = ['truck', 'trip', 'map', 'cams', 'build', 'launch', 'show', 'system'];
 const peaks = {}; const pageOpenedAt = new Date();
 
 // ── Polling ──
@@ -1284,10 +1379,11 @@ function show(name) {
   if (name === 'cams') renderCams();
   if (name === 'build') renderBuild();
   if (name === 'launch') renderLaunch();
+  if (name === 'system') { loadCode(); loadLog(); renderReqLog(); }
   render();
 }
-// The Truck tab reopens whichever of its six screens was used last.
-const TRUCK_SUBS = ['truck', 'trip', 'build', 'cams', 'launch', 'show'];
+// The Truck tab reopens whichever of its seven screens was used last.
+const TRUCK_SUBS = ['truck', 'trip', 'build', 'cams', 'launch', 'show', 'system'];
 let truckSub = 'truck';
 document.querySelectorAll('.nav button').forEach(b => b.addEventListener('click', () => {
   if (b.dataset.screen === 'truck' && moving) { toast('The Truck screens open when you\'re stopped.'); return; }
@@ -1402,7 +1498,7 @@ const distWords = m => {
   return `${mi < 10 ? mi.toFixed(1) : Math.round(mi)} mi`;
 };
 const cssVar = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-const lockedWord = n => ({truck: 'Truck readings open', trip: 'Trip opens', map: 'The map opens', cams: 'Cameras open', build: 'The build list opens', launch: 'Launch opens', show: 'Show mode opens'}[n] || 'That opens');
+const lockedWord = n => ({truck: 'Truck readings open', trip: 'Trip opens', map: 'The map opens', cams: 'Cameras open', build: 'The build list opens', launch: 'Launch opens', show: 'Show mode opens', system: 'System opens'}[n] || 'That opens');
 
 // ── Position: this screen's GPS first, the truck's GPS as a fallback ──
 const GPS_STALE_MS = 30000;
@@ -1772,7 +1868,7 @@ function startListening() {
 function stopListening() { if (rec && listening) { try { rec.stop(); } catch (e) {} } }
 function answer(text) { $('voice-reply').textContent = text; speak(text); }
 
-const SCREEN_WORDS = {drive: 'drive', dash: 'drive', map: 'map', music: 'music', camera: 'cams', cameras: 'cams', cams: 'cams', truck: 'truck', health: 'truck', trip: 'trip', build: 'build', launch: 'launch', show: 'show'};
+const SCREEN_WORDS = {drive: 'drive', dash: 'drive', map: 'map', music: 'music', camera: 'cams', cameras: 'cams', cams: 'cams', truck: 'truck', health: 'truck', trip: 'trip', build: 'build', launch: 'launch', show: 'show', system: 'system', log: 'system', logs: 'system'};
 async function runCommand(raw) {
   const cmd = String(raw || '').trim().toLowerCase().replace(/[.!?]+$/, '');
   if (!cmd) return;
@@ -1825,6 +1921,181 @@ try {
 renderTrip2();
 
 // ── Clock ──
+// ── Passenger requests ──
+// Requests come from passenger phones through /tier_notifications. One shows at
+// a time, read aloud once. Later hides it for 2 minutes; unanswered, it hides
+// itself after a minute and comes back after 2. Text from phones goes in as text.
+let reqQueue = [], reqNow = null, reqHideTimer = null;
+const reqSnooze = {}, reqSpoken = new Set(), reqLog = [];
+async function pollRequests() {
+  let list;
+  try {
+    const r = await fetch('/tier_notifications', {cache: 'no-store'});
+    if (!r.ok) return;
+    list = ((await r.json()).notifications || []).filter(n => n && n.status === 'pending' && n.id);
+  } catch (e) { return; }
+  const now = Date.now();
+  reqQueue = list.filter(n => !(reqSnooze[n.id] > now));
+  if (reqNow && !reqQueue.some(n => n.id === reqNow.id)) hideRequest();
+  if (!reqNow && reqQueue.length) showRequest(reqQueue[0]);
+  renderReqMore();
+}
+function renderReqMore() {
+  const more = reqNow ? reqQueue.filter(n => n.id !== reqNow.id).length : 0;
+  $('req-more').textContent = more ? `${more} more waiting` : '';
+}
+function showRequest(n) {
+  reqNow = n;
+  $('req-from').textContent = `${n.from || 'Passenger'} asks`;
+  $('req-msg').textContent = String(n.message || '');
+  $('request').hidden = false;
+  renderReqMore();
+  if (!reqSpoken.has(n.id)) { reqSpoken.add(n.id); speak(`${n.from || 'Passenger'} asks: ${n.message || ''}`); }
+  clearTimeout(reqHideTimer);
+  reqHideTimer = setTimeout(() => { if (reqNow && reqNow.id === n.id) laterRequest(); }, 60000);
+}
+function hideRequest() { reqNow = null; $('request').hidden = true; clearTimeout(reqHideTimer); }
+function laterRequest() {
+  if (!reqNow) return;
+  reqSnooze[reqNow.id] = Date.now() + 120000;
+  hideRequest();
+  const next = reqQueue.find(n => !(reqSnooze[n.id] > Date.now()));
+  if (next) showRequest(next);
+}
+async function answerRequest(response) {
+  if (!reqNow) return;
+  const n = reqNow;
+  try {
+    const r = await fetch('/tier_respond', {method: 'POST', headers: csrfHeaders(), body: JSON.stringify({id: n.id, response, action: n.message || ''})});
+    if (r.status === 403) { toast('Only the owner\'s phone can answer requests.'); return; }
+    if (!r.ok) throw new Error(r.status);
+  } catch (e) { toast('Couldn\'t send that. Try again.'); return; }
+  reqLog.unshift({from: n.from || 'Passenger', msg: String(n.message || ''), status: response, at: new Date()});
+  if (reqLog.length > 10) reqLog.pop();
+  reqQueue = reqQueue.filter(q => q.id !== n.id);
+  hideRequest();
+  toast(response === 'approved' ? 'Approved.' : 'Denied.');
+  if (screen === 'system') renderReqLog();
+  if (reqQueue.length) showRequest(reqQueue[0]);
+}
+$('req-approve').addEventListener('click', () => answerRequest('approved'));
+$('req-deny').addEventListener('click', () => answerRequest('denied'));
+$('req-later').addEventListener('click', laterRequest);
+function renderReqLog() {
+  const box = $('req-log'); box.textContent = '';
+  if (!reqLog.length) { const p = document.createElement('p'); p.className = 'page-sub'; p.textContent = 'No requests answered yet.'; box.appendChild(p); return; }
+  reqLog.forEach(r => {
+    const row = document.createElement('div'); row.className = 'list-row';
+    const main = document.createElement('div'); main.className = 'main';
+    const b = document.createElement('b'); b.textContent = r.msg;
+    const sp = document.createElement('span'); sp.textContent = `${r.from}, ${fmtTime(r.at)}`;
+    main.append(b, sp);
+    const tag = document.createElement('span');
+    tag.className = 'tag ' + (r.status === 'approved' ? 'st-good' : 'st-caution');
+    tag.textContent = r.status === 'approved' ? 'Approved' : 'Denied';
+    row.append(main, tag); box.appendChild(row);
+  });
+}
+
+// ── System: sign-in code, invites, devices ──
+function ownerOnly(box) { box.textContent = 'Only the owner\'s phone can see this.'; }
+async function loadCode() {
+  let j;
+  try {
+    const r = await fetch('/sign_in_code/status', {cache: 'no-store'});
+    if (r.status === 403) { ownerOnly($('code-status')); $('dev-list').textContent = ''; ownerOnly($('dev-list')); return; }
+    j = await r.json();
+  } catch (e) { $('code-status').textContent = 'Couldn\'t reach Archer.'; return; }
+  if (!j || !j.success) return;
+  const code = $('code-now');
+  code.textContent = j.enabled && j.code ? String(j.code) : '------';
+  code.classList.toggle('off', !j.enabled);
+  $('code-status').textContent = j.enabled ? 'On. Anyone with this code can sign in.' : 'Off. Nobody can sign in with a code.';
+  $('code-toggle').textContent = j.enabled ? 'Turn off' : 'Turn on';
+  $('code-toggle').setAttribute('aria-pressed', j.enabled ? 'true' : 'false');
+  $('code-auto').hidden = !j.auto_on;
+  const devs = Array.isArray(j.devices) ? j.devices : [];
+  $('dev-count').textContent = devs.length === 1 ? '1 device' : `${devs.length} devices`;
+  const list = $('dev-list'); list.textContent = '';
+  if (!devs.length) { const p = document.createElement('p'); p.className = 'page-sub'; p.textContent = 'No devices yet.'; list.appendChild(p); }
+  devs.forEach(dev => {
+    const row = document.createElement('div'); row.className = 'list-row';
+    const main = document.createElement('div'); main.className = 'main';
+    const b = document.createElement('b'); b.textContent = String(dev.name || 'Unnamed');
+    const sp = document.createElement('span');
+    const seen = dev.last_seen && dev.last_seen !== 'Never' ? `last seen ${String(dev.last_seen).split(' ')[0]}` : 'not seen yet';
+    sp.textContent = `Added ${String(dev.registered_at || '').split(' ')[0] || 'at an unknown date'}, ${seen}`;
+    main.append(b, sp);
+    const t = document.createElement('span'); t.className = 'tag'; t.textContent = `Tier ${Number(dev.tier) || '?'}`;
+    row.append(main, t); list.appendChild(row);
+  });
+}
+async function sysPost(path, body) {
+  try {
+    const r = await fetch(path, {method: 'POST', headers: csrfHeaders(), body: JSON.stringify(body || {})});
+    if (r.status === 403) { toast('Only the owner\'s phone can do that.'); return null; }
+    if (r.status === 429) { toast('Too many tries. Wait a minute.'); return null; }
+    return await r.json();
+  } catch (e) { toast('Couldn\'t reach Archer.'); return null; }
+}
+$('code-toggle').addEventListener('click', async () => { if (await sysPost('/sign_in_code/toggle')) loadCode(); });
+$('code-new').addEventListener('click', async () => { const j = await sysPost('/sign_in_code/refresh'); if (j && j.success) { toast('New code made.'); loadCode(); } });
+$('inv-make').addEventListener('click', async () => {
+  const j = await sysPost('/generate_code', {name: 'Guest', tier: parseInt($('inv-tier').value, 10)});
+  if (j && j.success) { $('inv-code').textContent = String(j.code); $('inv-code').hidden = false; }
+  else if (j) toast('Couldn\'t make a code.');
+});
+
+// ── System: Archer's log ──
+let logRaw = [], logFilter = 'all';
+const LOG_WORD = {error: 'Error', critical: 'Error', warn: 'Warning', warning: 'Warning', info: 'Info', debug: 'Debug'};
+const LOG_TONE = {error: 'st-alarm', critical: 'st-alarm', warn: 'st-caution', warning: 'st-caution'};
+async function loadLog() {
+  try {
+    const r = await fetch('/logs', {cache: 'no-store'});
+    if (r.status === 403) { logRaw = []; $('log-out').textContent = ''; ownerOnly($('log-out')); $('log-count').textContent = ''; return; }
+    if (!r.ok) throw new Error(r.status);
+    const j = await r.json();
+    logRaw = Array.isArray(j.logs) ? j.logs : [];
+    $('log-count').textContent = `last ${logRaw.length}`;
+  } catch (e) { logRaw = []; $('log-out').textContent = 'Couldn\'t load the log.'; return; }
+  renderLog();
+}
+function renderLog() {
+  const term = $('log-search').value.trim().toLowerCase();
+  const out = $('log-out'); out.textContent = '';
+  const rows = logRaw.filter(e => {
+    const l = String(e.level || '').toLowerCase();
+    const okLevel = logFilter === 'all' || (logFilter === 'error' && (l === 'error' || l === 'critical'))
+      || (logFilter === 'warn' && (l === 'warn' || l === 'warning')) || (logFilter === 'info' && l === 'info');
+    return okLevel && (!term || String(e.message || '').toLowerCase().includes(term));
+  });
+  if (!rows.length) { out.textContent = logRaw.length ? 'Nothing matches.' : 'The log is empty.'; return; }
+  rows.forEach(e => {
+    const l = String(e.level || '').toLowerCase();
+    const row = document.createElement('div'); row.className = 'log-row';
+    const t = document.createElement('time'); t.textContent = e.ts ? String(e.ts).split('T').pop().split('.')[0] : '';
+    const lv = document.createElement('span'); lv.className = 'lvl ' + (LOG_TONE[l] || ''); lv.textContent = LOG_WORD[l] || l || '';
+    const m = document.createElement('span'); m.className = 'msg'; m.textContent = String(e.message || '');
+    row.append(t, lv, m); out.appendChild(row);
+  });
+  out.scrollTop = out.scrollHeight;
+}
+$('log-filter').querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+  logFilter = b.dataset.f;
+  $('log-filter').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
+  renderLog();
+}));
+$('log-search').addEventListener('input', renderLog);
+$('log-refresh').addEventListener('click', loadLog);
+$('log-download').addEventListener('click', () => {
+  const text = logRaw.map(e => `[${e.ts || ''}] [${String(e.level || '').toUpperCase()}] ${e.message || ''}`).join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], {type: 'text/plain'}));
+  a.download = 'archer-log.txt'; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+
 function tickClock() { $('clock').textContent = fmtTime(new Date()); if (offline) renderLink(); }
 
 // ── Start ──
@@ -1834,10 +2105,11 @@ setTheme(['dark', 'day', 'red'].includes(savedTheme) ? savedTheme : 'dark');
 let savedScreen = 'drive';
 try { savedScreen = sessionStorage.getItem('archer_v2_screen') || 'drive'; } catch (e) {}
 DRIVE_VITALS.forEach(vitalNode); vitalNode('oilTemp').hidden = true;
-show(['drive', 'map', 'music', 'cams', 'truck', 'trip', 'build', 'launch', 'show'].includes(savedScreen) ? savedScreen : 'drive');
+show(['drive', 'map', 'music', 'cams', 'truck', 'trip', 'build', 'launch', 'show', 'system'].includes(savedScreen) ? savedScreen : 'drive');
 tickClock(); setInterval(tickClock, 1000);
 poll(); setInterval(poll, 1000);
 pollSpotify(); setInterval(pollSpotify, 4000);
+pollRequests(); setInterval(pollRequests, 3000);
 requestAnimationFrame(frame);
 </script>
 </body>
