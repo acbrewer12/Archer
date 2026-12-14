@@ -34,13 +34,13 @@
   --track: #222222;
   --band: #3a3a3a;
   --text: #ffffff;
-  --muted: #b4b4b4;
-  --faint: #949494;
+  --muted: #c8c8c8;
+  --faint: #ababab;
   --nav-idle: #bbbbbb;
   --good: #4fd1a5;
-  --cold: #6aa9ff;
+  --cold: #8cbdff;
   --caution: #e5a93b;
-  --alarm: #ff5a5f;
+  --alarm: #ff7276;
   --caution-bg: #2b2414;
   --alarm-bg: #2c1a1d;
   --neutral-bg: #222222;
@@ -54,18 +54,39 @@
   --track: #dddddd;
   --band: #c4c4c4;
   --text: #000000;
-  --muted: #3f3f3f;
-  --faint: #5c5c5c;
-  --nav-idle: #555555;
-  --good: #0f7a55;
-  --cold: #1f5fbf;
-  --caution: #8f5a00;
-  --alarm: #c4161c;
+  --muted: #2e2e2e;
+  --faint: #474747;
+  --nav-idle: #404040;
+  --good: #085a3e;
+  --cold: #16468f;
+  --caution: #664000;
+  --alarm: #9a0f14;
   --caution-bg: #fbecd0;
   --alarm-bg: #fbdcdd;
   --neutral-bg: #e6e6e6;
   --invert-bg: #000000;
   --invert-ink: #ffffff;
+}
+/* Night: dimmer and warmer than dark, colours kept so state still reads at a glance. */
+[data-theme="night"] {
+  --ground: #000000;
+  --surface: #0d0b09;
+  --raised: #1f1b17;
+  --track: #1a1714;
+  --band: #2c2722;
+  --text: #d9cfc0;
+  --muted: #a89e90;
+  --faint: #8c8376;
+  --nav-idle: #9a9083;
+  --good: #5fae8a;
+  --cold: #6f9bd6;
+  --caution: #d39a3a;
+  --alarm: #e0655e;
+  --caution-bg: #241c0e;
+  --alarm-bg: #2a1413;
+  --neutral-bg: #1a1714;
+  --invert-bg: #d9cfc0;
+  --invert-ink: #000000;
 }
 /* Red keeps night vision: everything is red, so state is carried by words and weight. */
 [data-theme="red"] {
@@ -149,7 +170,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .topbar .spacer { flex: 1; }
 .topbar .clock { font-weight: 500; font-size: 18px; white-space: nowrap; }
 .topbar .settings-btn {
-  height: 44px; padding: 0 18px; border-radius: 999px;
+  height: 48px; padding: 0 18px; border-radius: 999px;
   background: var(--surface); color: var(--text); font-weight: 500;
 }
 .topbar .settings-btn[aria-disabled="true"] { color: var(--faint); }
@@ -251,6 +272,22 @@ body.offline .marker { background: var(--faint) !important; }
 .tach-ticks span.major { height: 8px; background: var(--muted); }
 .tach-scale { position: relative; height: 18px; margin-top: 3px; font-size: 16px; font-weight: 500; color: var(--muted); }
 .tach-scale span { position: absolute; transform: translateX(-50%); }
+/* Round tach, a choice in Settings. Half a circle, so it costs little more height than the bar. */
+.tach-dial { display: none; }
+body.dial-tach .tach-track, body.dial-tach .tach-ticks, body.dial-tach .tach-scale, body.dial-tach .tach-head { display: none; }
+body.dial-tach .tach-dial { display: block; position: relative; width: 100%; max-width: 300px; }
+.tach-dial svg { display: block; width: 100%; height: auto; overflow: visible; color: var(--text); }
+.tach-dial .d-track { fill: none; stroke: var(--track); stroke-width: 16; }
+.tach-dial .d-caution { fill: none; stroke: var(--caution); stroke-width: 16; opacity: 0.35; }
+.tach-dial .d-red { fill: none; stroke: var(--alarm); stroke-width: 16; opacity: 0.5; }
+.tach-dial .d-tick { stroke: var(--faint); stroke-width: 2; }
+.tach-dial .d-tick.major { stroke: var(--muted); stroke-width: 3; }
+.tach-dial .d-num { fill: var(--muted); font-family: var(--gauge-face); font-size: 17px; font-weight: 500; text-anchor: middle; dominant-baseline: middle; }
+.tach-dial .d-fill { fill: none; stroke: var(--text); stroke-width: 16; }
+.tach-dial .d-needle { stroke: var(--text); stroke-width: 5; stroke-linecap: round; }
+.tach-dial .d-read { fill: currentColor; font-family: var(--gauge-face); font-size: 40px; font-weight: 600; text-anchor: middle; }
+.tach-dial tspan { fill: currentColor; }
+.tach-dial .d-unit { fill: var(--muted); font-size: 15px; font-weight: 500; text-anchor: middle; }
 .tach-scale .x1000 { right: 0; transform: none; font-family: "Inter", system-ui, sans-serif; font-size: 12px; color: var(--faint); top: 2px; }
 
 .np-line {
@@ -334,8 +371,9 @@ td .note { display: block; font-size: 13px; }
 .cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .track-title { font-size: 34px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; }
 .track-artist { font-size: 20px; color: var(--muted); margin-top: 4px; }
-.progress { margin-top: 22px; }
-.progress-track { height: 8px; border-radius: 4px; background: var(--track); overflow: hidden; cursor: pointer; }
+.progress { margin-top: 2px; }
+/* 8px bar, 48px to touch: the clear top and bottom borders are part of what can be tapped. */
+.progress-track { height: 48px; border: solid transparent; border-width: 20px 0; border-radius: 4px / 24px; background: var(--track); background-clip: padding-box; overflow: hidden; cursor: pointer; }
 .progress-track i { display: block; height: 100%; width: 0; background: var(--text); }
 .progress-times { display: flex; justify-content: space-between; color: var(--faint); font-size: 14px; margin-top: 6px; }
 .controls { display: flex; align-items: center; gap: 16px; margin-top: 22px; }
@@ -343,7 +381,7 @@ td .note { display: block; font-size: 13px; }
 .ctl.primary { background: var(--invert-bg); color: var(--invert-ink); min-width: 120px; font-weight: 600; }
 .ctl:active { transform: scale(0.97); }
 .volume { display: flex; align-items: center; gap: 14px; margin-top: 22px; color: var(--muted); }
-.volume input { flex: 1; max-width: 340px; accent-color: var(--text); height: 32px; }
+.volume input { flex: 1; max-width: 340px; accent-color: var(--text); height: 48px; }
 
 /* ── Settings sheet ── */
 .sheet-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.6); display: grid; place-items: center; z-index: 20; padding: 16px; }
@@ -354,7 +392,7 @@ td .note { display: block; font-size: 13px; }
 .setting .label { font-weight: 500; }
 .setting .desc { color: var(--muted); font-size: 14px; }
 .segmented { display: flex; gap: 6px; margin-top: 10px; background: var(--ground); border-radius: 999px; padding: 4px; width: max-content; }
-.segmented button { height: 44px; padding: 0 20px; border-radius: 999px; color: var(--nav-idle); font-weight: 500; }
+.segmented button { height: 48px; padding: 0 20px; border-radius: 999px; color: var(--nav-idle); font-weight: 500; }
 .segmented button[aria-pressed="true"] { background: var(--raised); color: var(--text); }
 .sheet-actions { display: flex; gap: 10px; justify-content: space-between; margin-top: 18px; }
 .btn { height: 48px; padding: 0 22px; border-radius: 999px; background: var(--raised); font-weight: 500; }
@@ -401,7 +439,7 @@ td .note { display: block; font-size: 13px; }
 .subnav::-webkit-scrollbar { display: none; }
 .subnav button { height: 48px; padding: 0 20px; border-radius: 999px; color: var(--nav-idle); font-weight: 500; white-space: nowrap; flex: none; }
 .subnav button[aria-pressed="true"] { background: var(--raised); color: var(--text); font-weight: 600; }
-.topbar .voice-btn { height: 44px; padding: 0 18px; border-radius: 999px; background: var(--invert-bg); color: var(--invert-ink); font-weight: 600; }
+.topbar .voice-btn { height: 48px; padding: 0 18px; border-radius: 999px; background: var(--invert-bg); color: var(--invert-ink); font-weight: 600; }
 
 /* Passenger request: one card at the bottom of any screen, answered in one tap. */
 .request {
@@ -435,7 +473,7 @@ td .note { display: block; font-size: 13px; }
 .turn-dist { font-size: 34px; font-weight: 600; line-height: 1.1; }
 .turn-what { font-size: 18px; font-weight: 500; margin-top: 2px; }
 .turn-where { color: var(--muted); font-size: 14px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.turn .btn { height: 44px; flex: none; }
+.turn .btn { height: 48px; flex: none; }
 body.moving .turn-dist { font-size: 40px; }
 body.moving .turn-where { display: none; }
 
@@ -466,7 +504,7 @@ body.moving .turn-where { display: none; }
 .cam-view:fullscreen img { object-fit: contain; }
 .cam-bar { display: flex; align-items: center; gap: 10px; padding: 12px 14px; flex-wrap: wrap; }
 .cam-bar .name { font-weight: 600; margin-right: auto; }
-.cam-bar .btn { height: 40px; padding: 0 16px; }
+.cam-bar .btn { height: 48px; padding: 0 16px; }
 .cam-note { padding: 0 14px 12px; color: var(--muted); font-size: 14px; }
 
 /* Build */
@@ -476,7 +514,7 @@ body.moving .turn-where { display: none; }
 .part .main { flex: 1; min-width: 0; }
 .part .main b { font-weight: 600; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .part .main span { color: var(--muted); font-size: 14px; }
-.part .btn { height: 40px; padding: 0 14px; flex: none; }
+.part .btn { height: 48px; padding: 0 14px; flex: none; }
 .form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
 .form .wide { grid-column: 1 / -1; }
 .form label { display: flex; flex-direction: column; gap: 6px; color: var(--muted); font-size: 14px; }
@@ -508,7 +546,7 @@ body.moving .turn-where { display: none; }
 .btn.listening { background: var(--invert-bg); color: var(--invert-ink); }
 
 @media (max-width: 899px), (orientation: portrait) {
-  .subnav button { height: 44px; padding: 0 16px; }
+  .subnav button { height: 48px; padding: 0 16px; }
   .request { flex-direction: column; align-items: stretch; bottom: 84px; }
   .request-btns .btn { flex: 1; }
   .topbar .voice-btn, .topbar .settings-btn { padding: 0 14px; }
@@ -592,6 +630,18 @@ body.moving .turn-where { display: none; }
             </div>
             <div class="tach-ticks" id="tach-ticks" aria-hidden="true"></div>
             <div class="tach-scale" id="tach-scale" aria-hidden="true"><span class="x1000">x1000 rpm</span></div>
+            <div class="tach-dial" id="tach-dial" role="img" aria-label="Engine speed">
+              <svg viewBox="0 0 300 162" aria-hidden="true">
+                <path class="d-track" d="M 30 150 A 120 120 0 0 1 270 150"></path>
+                <path class="d-caution" id="dial-caution"></path>
+                <path class="d-red" id="dial-red"></path>
+                <g id="dial-ticks"></g>
+                <path class="d-fill" id="dial-fill"></path>
+                <line class="d-needle" id="dial-needle" x1="30" y1="150" x2="30" y2="150"></line>
+                <text class="d-read" x="150" y="122"><tspan id="dial-rpm">--</tspan></text>
+                <text class="d-unit" x="150" y="150">rpm</text>
+              </svg>
+            </div>
           </div>
 
           <p class="np-line" id="np-line" hidden><span>Playing</span><b id="np-line-text"></b></p>
@@ -894,11 +944,20 @@ body.moving .turn-where { display: none; }
     <h2 id="sheet-title">Settings</h2>
     <div class="setting">
       <div class="label">Screen</div>
-      <div class="desc">Day for sunlight, red at night to keep your eyes adjusted.</div>
+      <div class="desc">Day for sunlight, Night for a dim warm screen, Red to keep your eyes adjusted.</div>
       <div class="segmented" id="theme-choice">
         <button type="button" data-theme-choice="dark">Dark</button>
         <button type="button" data-theme-choice="day">Day</button>
+        <button type="button" data-theme-choice="night">Night</button>
         <button type="button" data-theme-choice="red">Red</button>
+      </div>
+    </div>
+    <div class="setting">
+      <div class="label">Engine speed</div>
+      <div class="desc">A bar across the screen, or a round dial like the truck's cluster.</div>
+      <div class="segmented" id="tach-choice">
+        <button type="button" data-tach-choice="bar">Bar</button>
+        <button type="button" data-tach-choice="dial">Dial</button>
       </div>
     </div>
     <div class="setting"><div class="label">Vehicle</div><div class="desc" id="set-vehicle">Not set</div></div>
@@ -1347,6 +1406,39 @@ $('tach-caution').style.left = (3800 / TACH_MAX * 100) + '%';
 $('tach-caution').style.width = (1200 / TACH_MAX * 100) + '%';
 $('tach-red').style.left = (5000 / TACH_MAX * 100) + '%';
 $('tach-red').style.right = '0';
+// Round tach: 0 rpm at the left end of the arc, TACH_MAX at the right, centre (150,150), radius 120.
+function dialPoint(rpm, rad) {
+  const a = Math.PI * (1 - Math.min(TACH_MAX, Math.max(0, rpm)) / TACH_MAX);
+  return [150 + rad * Math.cos(a), 150 - rad * Math.sin(a)];
+}
+function dialArc(from, to) {
+  const [x1, y1] = dialPoint(from, 120), [x2, y2] = dialPoint(to, 120);
+  return `M ${x1.toFixed(1)} ${y1.toFixed(1)} A 120 120 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+}
+$('dial-caution').setAttribute('d', dialArc(3800, 5000));
+$('dial-red').setAttribute('d', dialArc(5000, TACH_MAX));
+(function buildDialTicks() {
+  const NS = 'http://www.w3.org/2000/svg', g = $('dial-ticks');
+  for (let r = 0; r <= TACH_MAX; r += 500) {
+    const major = r % 1000 === 0, [x1, y1] = dialPoint(r, 104), [x2, y2] = dialPoint(r, major ? 90 : 96);
+    const l = document.createElementNS(NS, 'line');
+    l.setAttribute('class', 'd-tick' + (major ? ' major' : ''));
+    l.setAttribute('x1', x1.toFixed(1)); l.setAttribute('y1', y1.toFixed(1)); l.setAttribute('x2', x2.toFixed(1)); l.setAttribute('y2', y2.toFixed(1));
+    g.appendChild(l);
+    if (major) {
+      const [tx, ty] = dialPoint(r, 140), t = document.createElementNS(NS, 'text');
+      t.setAttribute('class', 'd-num'); t.setAttribute('x', tx.toFixed(1)); t.setAttribute('y', ty.toFixed(1));
+      t.textContent = String(r / 1000);
+      g.appendChild(t);
+    }
+  }
+})();
+function setTachStyle(t) {
+  document.body.classList.toggle('dial-tach', t === 'dial');
+  document.querySelectorAll('[data-tach-choice]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tachChoice === t ? 'true' : 'false'));
+  try { localStorage.setItem('archer_v2_tach', t); } catch (e) {}
+}
+document.querySelectorAll('[data-tach-choice]').forEach(b => b.addEventListener('click', () => setTachStyle(b.dataset.tachChoice)));
 function frame() {
   if (d && !offline) {
     shown.speed += (target.speed - shown.speed) * 0.15;
@@ -1358,6 +1450,13 @@ function frame() {
     $('rpm').textContent = r.toLocaleString();
     $('rpm').className = 'live-value' + (r > 5000 ? ' st-alarm' : r > 3800 ? ' st-caution' : '');
     $('tach-fill').style.width = Math.min(100, r / TACH_MAX * 100) + '%';
+    const [nx1, ny1] = dialPoint(r, 86), [nx2, ny2] = dialPoint(r, 130);
+    $('dial-needle').setAttribute('x1', nx1.toFixed(1)); $('dial-needle').setAttribute('y1', ny1.toFixed(1));
+    $('dial-needle').setAttribute('x2', nx2.toFixed(1)); $('dial-needle').setAttribute('y2', ny2.toFixed(1));
+    $('dial-fill').setAttribute('d', r > 0 ? dialArc(0, r) : '');
+    $('dial-rpm').textContent = r.toLocaleString();
+    $('dial-rpm').setAttribute('class', $('rpm').className);
+    $('tach-dial').setAttribute('aria-label', 'Engine speed ' + r.toLocaleString() + ' rpm');
   }
   requestAnimationFrame(frame);
 }
@@ -2101,7 +2200,10 @@ function tickClock() { $('clock').textContent = fmtTime(new Date()); if (offline
 // ── Start ──
 let savedTheme = 'dark';
 try { savedTheme = localStorage.getItem('archer_v2_theme') || 'dark'; } catch (e) {}
-setTheme(['dark', 'day', 'red'].includes(savedTheme) ? savedTheme : 'dark');
+setTheme(['dark', 'day', 'night', 'red'].includes(savedTheme) ? savedTheme : 'dark');
+let savedTach = 'bar';
+try { savedTach = localStorage.getItem('archer_v2_tach') || 'bar'; } catch (e) {}
+setTachStyle(savedTach === 'dial' ? 'dial' : 'bar');
 let savedScreen = 'drive';
 try { savedScreen = sessionStorage.getItem('archer_v2_screen') || 'drive'; } catch (e) {}
 DRIVE_VITALS.forEach(vitalNode); vitalNode('oilTemp').hidden = true;
