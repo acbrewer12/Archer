@@ -91,6 +91,11 @@
   let fails = 0, offline = false, lastLiveAt = null;
   function setOffline(on) {
     offline = on; document.body.classList.toggle('offline', on);
+    // The sentence at the top was true when the truck last answered, not now.
+    document.querySelectorAll('.status .line').forEach(el => {
+      if (on && !el.dataset.live) { el.dataset.live = el.textContent; el.textContent = 'Last known: ' + el.textContent; }
+      else if (!on && el.dataset.live) { if (el.textContent === 'Last known: ' + el.dataset.live) el.textContent = el.dataset.live; delete el.dataset.live; }
+    });
     document.querySelectorAll('.offline-strip').forEach(el => {
       el.textContent = on ? `Archer offline. Showing the last values${lastLiveAt ? ' from ' + lastLiveAt.toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'}) : ''}.` : '';
     });
