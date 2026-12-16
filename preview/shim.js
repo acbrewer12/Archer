@@ -8,7 +8,7 @@
   try { if (screen) sessionStorage.setItem('archer_v2_screen', screen); localStorage.setItem('archer_onboarded', '1'); } catch (e) {}
   const base = {
     vehicle_name: 'Sierra 2500HD', speed: 42, rpm: 1850, coolant: 196, oil_temp: 205, battery: 14.1,
-    sensor_data: {oil_pressure: 42, trans_temp: 178}, gear: 'D', current_gear: 3, boost: 0,
+    sensor_data: {oil_pressure: 42, trans_temp: 178, gear_pos: 3}, gear: 'D', prndl: 'D', current_gear: 3, boost: 0,
     weather: '41F clear', fuel_range: 212, fuel_gal: 18.4, fuel_pct: 54, drive_score: 92, drive_grade: 'A',
     road: 'MO-19', fault_count: 0, drive_mode: 'comfort', archer_msg: 'All systems normal.', tc_on: true,
     trip_distance: 23.4, trip_mpg: 13.2, trip_mpg_inst: 14.8, trip_fuel_used: 1.77, odometer: 214380,
@@ -16,9 +16,9 @@
     build_parts: [{name: 'Cold air intake', status: 'installed'}, {name: 'Cat-back exhaust', status: 'installed'}, {name: 'Tuner', status: 'pending'}, {name: 'Leveling kit', status: 'planned'}],
     drag_recent_runs: [{et: 15.82, mph: 86, date: 'Nov 30'}, {et: 15.61, mph: 87, date: 'Dec 7'}],
   };
-  if (scene === 'parked') Object.assign(base, {speed: 0, rpm: 0, coolant: 92, oil_temp: 88, battery: 12.6, sensor_data: {oil_pressure: 0, trans_temp: 80}, gear: 'P'});
-  if (scene === 'hot') Object.assign(base, {speed: 31, rpm: 1600, coolant: 224, sensor_data: {oil_pressure: 38, trans_temp: 226}});
-  if (scene === 'over') Object.assign(base, {speed: 41, rpm: 2300});
+  if (scene === 'parked') Object.assign(base, {speed: 0, rpm: 0, coolant: 92, oil_temp: 88, battery: 12.6, sensor_data: {oil_pressure: 0, trans_temp: 80, gear_pos: 1}, gear: 'P', prndl: 'P'});
+  if (scene === 'hot') Object.assign(base, {speed: 31, rpm: 1600, coolant: 224, sensor_data: {oil_pressure: 38, trans_temp: 226, gear_pos: 3}});
+  if (scene === 'over') Object.assign(base, {speed: 41, rpm: 2300, sensor_data: {oil_pressure: 44, trans_temp: 176, gear_pos: 4}});
   const pad = n => String(n).padStart(2, '0');
   function history(sensor) {
     const now = Date.now(), out = [];

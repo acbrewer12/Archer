@@ -30,6 +30,10 @@
 .rpm-bar { position: relative; height: 10px; border-radius: 5px; background: var(--track); margin-top: 8px; overflow: hidden; }
 .rpm-bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--text); }
 .rpm-bar .hi { position: absolute; top: 0; bottom: 0; right: 0; background: var(--caution); opacity: 0.28; }
+.limit-bar + .speed-ticks { margin-top: 3px; }
+.rpm-bar + .ticks { margin-top: 3px; }
+.rpm-scale { display: flex; justify-content: space-between; font-family: var(--gauge-face); font-size: 14px; color: var(--faint); margin-top: 1px; }
+.vitals .list-row .main > .word { display: block; }
 .log { max-height: 260px; overflow-y: auto; }
 body.moving .log-panel, body.moving .about { display: none; }
 body.moving .speed-num .num { font-size: 176px; }
@@ -45,6 +49,7 @@ body.moving .speed-num .num { font-size: 176px; }
   <header class="topbar">
     <div class="brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3 3 20h18L12 3Z"/><path d="M8 15h8"/></svg>Archer</div>
     <div class="who">Valet mode</div>
+    <span class="spec">6.0L V8 · 4L80E · 4x4</span>
     <div class="spacer"></div>
     <div class="clock" id="clock">--:--</div>
   </header>
@@ -61,11 +66,12 @@ body.moving .speed-num .num { font-size: 176px; }
       <div class="k">Speed</div>
       <div class="speed-num"><span class="num live" id="speed">-</span><span class="unit">mph</span></div>
       <div class="limit-bar" aria-hidden="true"><div class="over" style="left:58.3%"></div><div class="fill" id="speed-fill"></div></div>
+      <div class="ticks speed-ticks" id="speed-ticks" aria-hidden="true"></div>
       <div class="limit-scale" aria-hidden="true"><span style="left:0">0</span><span style="left:58.3%">35 limit</span><span style="left:100%">60</span></div>
     </div>
     <div class="panel vitals">
       <h2>Truck</h2>
-      <div class="list-row"><div class="main">Engine<div class="rpm-bar" aria-hidden="true"><div class="hi" style="left:56.5%"></div><i id="rpm-fill"></i></div></div><div class="val live"><span id="rpm">-</span><small>rpm</small></div></div>
+      <div class="list-row"><div class="main">Engine<div class="rpm-bar" aria-hidden="true"><div class="hi" style="left:58.3%"></div><i id="rpm-fill"></i></div><div class="ticks" id="rpm-ticks" aria-hidden="true"></div><div class="rpm-scale" aria-hidden="true"><span>0</span><span>x1000 rpm</span><span>6</span></div></div><div class="val live"><span id="rpm">-</span><small>rpm</small></div></div>
       <div class="list-row"><div class="main">Coolant<span class="word" id="cool-word"></span></div><div class="val live"><span id="cool">-</span><small>°F</small></div></div>
       <div class="list-row"><div class="main">Oil temp<span class="word" id="oil-word"></span></div><div class="val live"><span id="oil">-</span><small>°F</small></div></div>
       <div class="list-row"><div class="main">Battery<span class="word" id="bat-word"></span></div><div class="val live"><span id="bat">-</span><small>V</small></div></div>
@@ -102,6 +108,12 @@ function note(text, level) {
 }
 
 A.loadTheme('archer_valet_theme');
+// Cluster-style ticks: every 5 mph under the speed bar, every 1,000 rpm under the engine bar.
+function tickRow(el, n, major) {
+  for (let i = 0; i <= n; i++) { const t = document.createElement('span'); if (i % major === 0) t.className = 'end'; t.style.left = i / n * 100 + '%'; el.appendChild(t); }
+}
+tickRow($('speed-ticks'), 12, 12); tickRow($('rpm-ticks'), 6, 6);
+$('speed-ticks').children[7].className = 'end';   // the 35 mph limit
 A.clock('clock');
 setInterval(() => { $('session').textContent = Math.round((Date.now() - opened) / 60000) + ' min'; }, 15000);
 
@@ -110,7 +122,7 @@ A.start((d, settled) => {
   $('speed').textContent = speed == null ? '-' : Math.round(speed);
   $('speed-fill').style.width = Math.min(100, (speed || 0) / 60 * 100) + '%';
   $('rpm').textContent = rpm == null ? '-' : Math.round(rpm).toLocaleString();
-  $('rpm-fill').style.width = Math.min(100, (rpm || 0) / 6200 * 100) + '%';
+  $('rpm-fill').style.width = Math.min(100, (rpm || 0) / 6000 * 100) + '%';
 
   const cool = A.showVital('coolant', settled, {value: 'cool', word: 'cool-word'});
   A.showVital('oilTemp', settled, {value: 'oil', word: 'oil-word'});

@@ -410,6 +410,12 @@ td .note { display: block; font-size: 13px; }
 /* Trip history: one line chart at a time, the normal range shaded behind it. */
 .hist-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
 .hist-head h2 { margin: 0; flex: 1; }
+.hist-plot { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; }
+.hist-y { position: relative; width: 44px; height: 220px; font-family: var(--gauge-face); font-size: 15px; color: var(--muted); text-align: right; }
+.hist-y span { position: absolute; right: 0; transform: translateY(-50%); white-space: nowrap; }
+.hist-x { position: relative; height: 20px; margin-left: 54px; font-family: var(--gauge-face); font-size: 15px; color: var(--muted); }
+.hist-x span { position: absolute; top: 2px; transform: translateX(-50%); white-space: nowrap; }
+.hist-x span:first-child { transform: none; } .hist-x span:last-child { transform: translateX(-100%); }
 .hist-svg { display: block; width: 100%; height: 220px; }
 .hist-svg .h-band { fill: var(--band); opacity: 0.55; }
 .hist-svg .h-grid { stroke: var(--raised); stroke-width: 1; }
@@ -744,9 +750,18 @@ body.moving .turn-where { display: none; }
               <button data-h="battery_v" aria-pressed="false">Battery</button>
             </div>
           </div>
-          <svg class="hist-svg" id="hist-svg" viewBox="0 0 1000 220" preserveAspectRatio="none" role="img" aria-label="History chart"></svg>
+          <div class="hist-plot">
+            <div class="hist-y" id="hist-y" aria-hidden="true"></div>
+            <svg class="hist-svg" id="hist-svg" viewBox="0 0 1000 220" preserveAspectRatio="none" role="img" aria-label="History chart"></svg>
+          </div>
+          <div class="hist-x" id="hist-x" aria-hidden="true"></div>
           <div class="hist-sum" id="hist-sum"><span>No history yet. It fills in while the engine runs.</span></div>
-          <div class="hist-sum" id="trip-more"></div>
+        </div>
+        <div class="figures" id="trip-more" style="margin-top:18px">
+          <div class="figure"><div class="k">Driving time</div><div class="v"><span class="live-value" id="tm-time">-</span><small>min</small></div></div>
+          <div class="figure"><div class="k">Average speed</div><div class="v"><span class="live-value" id="tm-avg">-</span><small>mph</small></div></div>
+          <div class="figure"><div class="k">Top speed</div><div class="v"><span class="live-value" id="tm-top">-</span><small>mph</small></div></div>
+          <div class="figure"><div class="k">Hard stops</div><div class="v"><span class="live-value" id="tm-stops">-</span></div></div>
         </div>
         <div class="grid-2">
           <div class="panel">
@@ -1101,7 +1116,7 @@ function judge(key, settled) {
       if (v < 160) return {state: 'cold', word: 'Warming up'};
       return {state: 'good', word: 'Normal'};
     case 'oilPsi':
-      if (!settled) return {state: 'off', word: 'Engine off'};
+      if (!settled) return {state: 'off', word: engOnSince ? 'Starting up' : 'Engine off'};
       if (v < 20) return {state: 'alarm', word: 'Low', alert: `Oil pressure is ${f(v)} psi. Pull over when it's safe and shut the engine off.`};
       return {state: 'good', word: 'Normal'};
     case 'transTemp':
@@ -1110,7 +1125,7 @@ function judge(key, settled) {
       return {state: 'good', word: 'Normal'};
     case 'battery':
       if (v < 11.5) return {state: 'alarm', word: 'Very low', alert: `Battery is ${f(v)} V. The truck may not restart.`};
-      if (!settled) return {state: 'off', word: 'Engine off'};
+      if (!settled) return {state: 'off', word: engOnSince ? 'Starting up' : 'Engine off'};
       if (v < 13) return {state: 'caution', word: 'Charging low', alert: `Battery is ${f(v)} V with the engine running. The alternator may not be charging.`};
       return {state: 'good', word: 'Normal'};
     case 'oilTemp':
@@ -1533,38 +1548,44 @@ async function loadHistory() {
   } catch (e) { $('hist-sum').innerHTML = '<span>History is not available right now.</span>'; }
   try {
     const t = await (await fetch('/trip_stats')).json();
-    const bits = [];
-    if (num(t.trip_time_minutes) > 0) bits.push(`Time<b>${Math.round(num(t.trip_time_minutes))} min</b>`);
-    if (num(t.avg_speed_mph) > 0) bits.push(`Average<b>${Math.round(num(t.avg_speed_mph))} mph</b>`);
-    if (num(t.max_speed_mph) > 0) bits.push(`Top<b>${Math.round(num(t.max_speed_mph))} mph</b>`);
-    if (num(t.hard_braking_events) > 0) bits.push(`Hard stops<b>${Math.round(num(t.hard_braking_events))}</b>`);
-    $('trip-more').innerHTML = bits.map(b => `<span>${b}</span>`).join('');
+    const put = (id, v) => { $(id).textContent = num(v) != null ? String(Math.round(num(v))) : '-'; };
+    put('tm-time', t.trip_time_minutes); put('tm-avg', t.avg_speed_mph); put('tm-top', t.max_speed_mph); put('tm-stops', t.hard_braking_events);
   } catch (e) {}
 }
 function drawHistory(vals, raw, mins) {
   const H = HIST[histKey], svg = $('hist-svg');
-  if (vals.length < 2) { svg.innerHTML = ''; $('hist-sum').innerHTML = '<span>No history yet. It fills in while the engine runs.</span>'; return; }
+  if (vals.length < 2) { svg.innerHTML = ''; $('hist-y').innerHTML = ''; $('hist-x').innerHTML = ''; $('hist-sum').innerHTML = '<span>No history yet. It fills in while the engine runs.</span>'; return; }
   const step = Math.max(1, Math.floor(vals.length / 240));
   const pts = vals.filter((_, i) => i % step === 0);
   let lo = Math.min(...pts), hi = Math.max(...pts);
   if (H.normal) { lo = Math.min(lo, H.normal[0]); hi = Math.max(hi, H.normal[1]); }
   if (histKey === 'speed' || histKey === 'rpm') lo = 0;
   const pad = (hi - lo) * 0.08 || 1; lo -= histKey === 'speed' || histKey === 'rpm' ? 0 : pad; hi += pad;
-  const W = 1000, Hh = 220, top = 8, bot = 24;
+  const W = 1000, Hh = 220, top = 8, bot = 8;
+  // Round numbers on the left, like a gauge: 3 or 4 steps that fit the data.
+  const span = hi - lo, raw0 = span / 4, mag = Math.pow(10, Math.floor(Math.log10(raw0)));
+  const gstep = [1, 2, 2.5, 5, 10].map(m => m * mag).find(st => st >= raw0) || raw0;
+  lo = Math.floor(lo / gstep) * gstep; hi = Math.ceil(hi / gstep) * gstep;
   const y = v => top + (1 - (v - lo) / (hi - lo)) * (Hh - top - bot);
   const x = i => i / (pts.length - 1) * W;
-  let out = '';
-  for (let g = 0; g <= 3; g++) { const yy = top + g * (Hh - top - bot) / 3; out += `<line class="h-grid" x1="0" x2="${W}" y1="${yy}" y2="${yy}"/>`; }
+  let out = '', ylab = '';
+  const fy = v => (H.dp && gstep < 1 ? v.toFixed(1) : Math.round(v).toLocaleString());
+  for (let v = lo; v <= hi + gstep / 1000; v += gstep) {
+    const yy = y(v);
+    out += `<line class="h-grid" x1="0" x2="${W}" y1="${yy.toFixed(1)}" y2="${yy.toFixed(1)}"/>`;
+    ylab += `<span style="top:${(yy / Hh * 100).toFixed(2)}%">${fy(v)}</span>`;
+  }
   if (H.normal) out += `<rect class="h-band" x="0" width="${W}" y="${y(H.normal[1])}" height="${y(H.normal[0]) - y(H.normal[1])}"/>`;
   out += `<polyline class="h-line" points="${pts.map((v, i) => x(i).toFixed(1) + ',' + y(v).toFixed(1)).join(' ')}"/>`;
-  const first = raw[0] && raw[0].timestamp, last = raw[raw.length - 1] && raw[raw.length - 1].timestamp;
-  if (first) out += `<text class="h-axis" x="4" y="${Hh - 6}">${String(first).slice(0, 5)}</text>`;
-  if (last) out += `<text class="h-axis" x="${W - 4}" y="${Hh - 6}" text-anchor="end">${String(last).slice(0, 5)}</text>`;
+  $('hist-y').innerHTML = ylab;
+  const stamp = i => raw[i] && raw[i].timestamp ? String(raw[i].timestamp).slice(0, 5) : '';
+  const L = raw.length - 1;
+  $('hist-x').innerHTML = [0, 0.25, 0.5, 0.75, 1].map(k => `<span style="left:${k * 100}%">${stamp(Math.round(k * L))}</span>`).join('');
   svg.innerHTML = out;
   svg.setAttribute('aria-label', `${H.name} over the last ${mins} minutes`);
   const f = v => (H.dp ? v.toFixed(H.dp) : Math.round(v).toLocaleString());
   const mn = Math.min(...vals), mx = Math.max(...vals), now = vals[vals.length - 1];
-  $('hist-sum').innerHTML = `<span>Now<b>${f(now)} ${H.unit}</b></span><span>Low<b>${f(mn)}</b></span><span>High<b>${f(mx)}</b></span>${H.normal ? `<span>Shaded: normal ${H.normal[0]} to ${H.normal[1]} ${H.unit}</span>` : ''}`;
+  $('hist-sum').innerHTML = `<span>Now<b>${f(now)} ${H.unit}</b></span><span>Low<b>${f(mn)}</b></span><span>High<b>${f(mx)}</b></span><span>Left side in ${H.unit}</span>${H.normal ? `<span>Shaded: normal ${H.normal[0]} to ${H.normal[1]} ${H.unit}</span>` : ''}`;
 }
 document.querySelectorAll('#hist-pick button').forEach(b => b.onclick = () => {
   histKey = b.dataset.h;

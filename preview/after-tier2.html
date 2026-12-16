@@ -29,7 +29,11 @@
 .times { display: flex; justify-content: space-between; font-family: var(--gauge-face); color: var(--muted); font-size: 15px; margin-top: 4px; }
 .ctls { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
 input[type=range] { width: 100%; height: 48px; accent-color: var(--text); background: transparent; }
+.gear-row { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+.gear-row .gear-strip { margin: 0; }
+.gear-word { color: var(--faint); font-size: 14px; font-weight: 500; white-space: nowrap; }
 @media (max-width: 720px) {
+  .gear-word { display: none; }
   .np { grid-template-columns: 96px minmax(0, 1fr); gap: 14px; }
   .cover { width: 96px; height: 96px; }
   .np .title { font-size: 19px; }
@@ -42,6 +46,7 @@ input[type=range] { width: 100%; height: 48px; accent-color: var(--text); backgr
   <header class="topbar">
     <div class="brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3 3 20h18L12 3Z"/><path d="M8 15h8"/></svg>Archer</div>
     <div class="who" id="vehicle">2006 GMC SIERRA 2500HD</div>
+    <span class="spec">6.0L V8 · 4L80E · 4x4</span>
     <div class="spacer"></div>
     <div class="clock" id="clock">--:--</div>
   </header>
@@ -59,8 +64,10 @@ input[type=range] { width: 100%; height: 48px; accent-color: var(--text); backgr
     <p class="page-sub" id="archer-msg">Archer is checking on the truck.</p>
 
     <div class="figures section">
-      <div class="figure"><div class="k">Speed</div><div class="v"><span class="live" id="speed">-</span><small>mph</small></div></div>
-      <div class="figure"><div class="k">Fuel left</div><div class="v"><span class="live" id="range">-</span><small>mi</small></div></div>
+      <div class="figure"><div class="k">Speed</div><div class="v"><span class="live" id="speed">-</span><small>mph</small></div>
+        <div class="gear-row"><div class="gear-strip" id="gear-strip" aria-hidden="true"><span>1</span><span>2</span><span>3</span><span>4</span></div><span class="gear-word" id="gear-word"></span></div></div>
+      <div class="figure"><div class="k">Fuel</div><div class="v"><span class="live" id="range">-</span><small>mi left</small></div>
+        <div class="band" id="fuel-band"><div class="mark" id="fuel-m" hidden></div></div></div>
       <div class="figure"><div class="k">Outside</div><div class="v"><span class="live" id="out">-</span></div><div class="s" id="out-s"></div></div>
       <div class="figure"><div class="k">Truck</div><div class="v" style="font-family:Inter,sans-serif;font-size:22px;line-height:1.3;padding-top:10px"><span class="live" id="health">-</span></div><div class="s" id="health-s"></div></div>
     </div>
@@ -128,6 +135,7 @@ const passengerName = 'Khloe';
 const A = Archer, $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 A.loadTheme('archer_passenger_theme');
+A.ticks($('fuel-band'), 0, 100, 25, ['E', 'F']);
 A.clock('clock');
 const h = new Date().getHours();
 $('hello').textContent = `${h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'}, ${passengerName}`;
@@ -148,6 +156,10 @@ A.start((d, settled) => {
   speedNow = n(d.speed) || 0;
   $('speed').textContent = n(d.speed) == null ? '-' : Math.round(speedNow);
   $('range').textContent = n(d.fuel_range) > 0 ? Math.round(n(d.fuel_range)) : '-';
+  A.fuelMark($('fuel-m'), n(d.fuel_pct), d.fuel_low);
+  $('fuel-band').parentElement.querySelector('.band-words').textContent = n(d.fuel_gal) > 0 ? `${n(d.fuel_gal).toFixed(1)} gal` : '';
+  const g = A.gearStrip($('gear-strip'), d);
+  $('gear-word').textContent = g.rolling ? (g.n ? `Gear ${g.n} of 4` : '') : (g.letter !== '-' ? `In ${g.letter}` : '');
   const wx = typeof d.weather === 'string' ? d.weather.match(/(-?\d+)\s*°?\s*F?\s*(.*)/i) : null;
   $('out').textContent = wx ? wx[1] + '°' : '-';
   $('out-s').textContent = wx && wx[2] ? wx[2].trim() : '';
