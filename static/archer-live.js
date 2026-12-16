@@ -9,11 +9,11 @@
 
   // Normal ranges, the same as the Owner page.
   const READINGS = {
-    coolant:   {name: 'Coolant', unit: '°F', min: 100, max: 260, normal: [160, 210], dp: 0},
-    oilPsi:    {name: 'Oil pressure', unit: 'psi', min: 0, max: 80, normal: [20, 65], dp: 0},
-    transTemp: {name: 'Trans temp', unit: '°F', min: 80, max: 260, normal: [150, 220], dp: 0},
-    battery:   {name: 'Battery', unit: 'V', min: 10, max: 16, normal: [13, 14.8], dp: 1},
-    oilTemp:   {name: 'Oil temp', unit: '°F', min: 100, max: 280, normal: [180, 230], dp: 0},
+    coolant:   {name: 'Coolant', unit: '°F', min: 100, max: 260, step: 20, normal: [160, 210], dp: 0},
+    oilPsi:    {name: 'Oil pressure', unit: 'psi', min: 0, max: 80, step: 10, normal: [20, 65], dp: 0},
+    transTemp: {name: 'Trans temp', unit: '°F', min: 80, max: 260, step: 20, normal: [150, 220], dp: 0},
+    battery:   {name: 'Battery', unit: 'V', min: 10, max: 16, step: 1, normal: [13, 14.8], dp: 1},
+    oilTemp:   {name: 'Oil temp', unit: '°F', min: 100, max: 280, step: 20, normal: [180, 230], dp: 0},
   };
   // A reading outside [low, high], or a jump bigger than the third number in
   // one poll, waits until the next poll agrees. Stops one bad sensor read
@@ -49,7 +49,7 @@
         if (v < 160) return {state: 'cold', word: 'Warming up'};
         return {state: 'good', word: 'Normal'};
       case 'oilPsi':
-        if (!settled) return {state: 'off', word: 'Engine off'};
+        if (!settled) return {state: 'off', word: engOnSince ? 'Starting up' : 'Engine off'};
         if (v < 20) return {state: 'alarm', word: 'Low', alert: `Oil pressure is ${f(v)} psi. Pull over when it's safe.`};
         return {state: 'good', word: 'Normal'};
       case 'transTemp':
@@ -58,7 +58,7 @@
         return {state: 'good', word: 'Normal'};
       case 'battery':
         if (v < 11.5) return {state: 'alarm', word: 'Very low', alert: `Battery is ${f(v)} V. The truck may not restart.`};
-        if (!settled) return {state: 'off', word: 'Engine off'};
+        if (!settled) return {state: 'off', word: engOnSince ? 'Starting up' : 'Engine off'};
         if (v < 13) return {state: 'caution', word: 'Charging low', alert: `Battery is ${f(v)} V with the engine running.`};
         return {state: 'good', word: 'Normal'};
       case 'oilTemp':
@@ -160,7 +160,48 @@
     el.style.width = (R.normal[1] - R.normal[0]) / (R.max - R.min) * 100 + '%';
   }
 
-  window.Archer = {num, READINGS, value, takeReading, engineSettled, judge, worst, updateMoving,
+  // Cluster-style scale under a range bar: a tick at each step, taller at the
+  // ends, the end numbers (or E and F) under it, like the Owner page.
+  function ticks(box, min, max, step, ends, middle) {
+    if (!box || box.dataset.done) return; box.dataset.done = '1';
+    const t = document.createElement('div'); t.className = 'ticks'; t.setAttribute('aria-hidden', 'true');
+    for (let v = min; v <= max + 1e-9; v += step) {
+      const s = document.createElement('span');
+      if (Math.abs(v - min) < 1e-9 || Math.abs(v - max) < 1e-9) s.className = 'end';
+      s.style.left = ((v - min) / (max - min) * 100) + '%'; t.appendChild(s);
+    }
+    const w = document.createElement('div'); w.className = 'scale-words';
+    const a = document.createElement('span'), m = document.createElement('span'), b = document.createElement('span');
+    a.className = b.className = 'end'; m.className = 'band-words';
+    a.textContent = ends[0]; b.textContent = ends[1]; m.textContent = middle || '';
+    w.append(a, m, b); box.after(t); t.after(w);
+  }
+  function scaleFor(key, band) {
+    const R = READINGS[key];
+    ticks(band, R.min, R.max, R.step, [String(R.min), String(R.max)], `Normal ${R.normal[0]} to ${R.normal[1]} ${R.unit}`);
+  }
+
+  // Fuel gauge: moves the mark to the tank level, amber when the truck says low.
+  function fuelMark(mark, pct, low) {
+    if (!mark) return;
+    if (pct == null) { mark.hidden = true; return; }
+    mark.hidden = false; mark.style.left = Math.max(0, Math.min(100, pct)) + '%';
+    mark.classList.toggle('low', !!low);
+  }
+  // 4L80E gear: the gear number while rolling, the selector letter when stopped.
+  function gearOf(d) {
+    const g = num((d.sensor_data || {}).gear_pos), rolling = (num(d.speed) || 0) >= 1;
+    const p = typeof d.prndl === 'string' && d.prndl ? d.prndl : (typeof d.gear === 'string' ? d.gear : null);
+    return {rolling, n: g >= 1 && g <= 4 ? g : null, letter: rolling ? (g >= 1 && g <= 4 ? String(g) : 'D') : (p || '-')};
+  }
+  function gearStrip(el, d) {
+    if (!el) return;
+    const g = gearOf(d);
+    el.querySelectorAll('span').forEach((s, i) => s.classList.toggle('on', g.rolling && g.n === i + 1));
+    return g;
+  }
+
+  window.Archer = {ticks, scaleFor, fuelMark, gearOf, gearStrip, num, READINGS, value, takeReading, engineSettled, judge, worst, updateMoving,
     start, post, clock, setTheme, loadTheme, toast, showVital, bandNormal,
     get moving() { return moving; }, get offline() { return offline; }};
 })();
