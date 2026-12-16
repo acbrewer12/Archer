@@ -1969,7 +1969,7 @@ const PART_WORD = {planned: 'Planned', ordered: 'Ordered', on_hand: 'On hand', i
 // Older parts use installed, purchased or pending. Read them as the nearest step so no part goes missing.
 const partStep = st => ({installed: 'installed_truck', purchased: 'on_hand', pending: 'planned'})[st] || (PART_WORD[st] ? st : 'planned');
 const PHASE_WORD = {1: 'Phase 1: stock LQ4 6.0L', 2: 'Phase 2: LSA supercharged', 3: 'Phase 3: built motor'};
-let buildKey = '', removeArmed = null, removeTimer = null;
+let buildKey = '', removeArmed = null, removeTimer = null, stepArmed = null, stepTimer = null;
 function renderBuild(parts) {
   parts = Array.isArray(parts) ? parts : (d && Array.isArray(d.build_parts) ? d.build_parts : null);
   const p = d && d.build_power;
@@ -2007,8 +2007,18 @@ function renderBuild(parts) {
       main.append(b, s);
       const stBtn = document.createElement('button'); stBtn.type = 'button'; stBtn.className = 'btn';
       stBtn.textContent = PART_WORD[x.status] || 'Status';
-      stBtn.setAttribute('aria-label', `${x.name}: ${PART_WORD[x.status] || x.status}. Tap to mark ${PART_WORD[PART_STEPS[(PART_STEPS.indexOf(x.status) + 1) % PART_STEPS.length]]}`);
-      stBtn.addEventListener('click', () => buildPost('/build/part/update', {id: x.id, status: PART_STEPS[(PART_STEPS.indexOf(x.status) + 1) % PART_STEPS.length]}));
+      const next = PART_STEPS[(PART_STEPS.indexOf(x.status) + 1) % PART_STEPS.length];
+      const last = x.status === PART_STEPS[PART_STEPS.length - 1];
+      stBtn.setAttribute('aria-label', `${x.name}: ${PART_WORD[x.status] || x.status}. Tap to mark ${PART_WORD[next]}`);
+      stBtn.addEventListener('click', () => {
+        // A part on the engine is finished, so moving it back to Ordered takes a second tap.
+        if (last && stepArmed !== x.id) {
+          stepArmed = x.id; stBtn.textContent = 'Tap again for Ordered';
+          clearTimeout(stepTimer); stepTimer = setTimeout(() => { stepArmed = null; stBtn.textContent = PART_WORD[x.status]; }, 4000);
+          return;
+        }
+        stepArmed = null; buildPost('/build/part/update', {id: x.id, status: next});
+      });
       const rm = document.createElement('button'); rm.type = 'button'; rm.className = 'btn danger'; rm.textContent = 'Remove';
       rm.addEventListener('click', () => {
         // Two taps: the first asks, the second removes.
