@@ -109,7 +109,7 @@ body.offline .live { color: var(--faint) !important; }
 .btn.quiet { background: var(--surface); }
 .btn[disabled], .btn[aria-disabled="true"] { color: var(--faint); cursor: default; }
 .btn-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.btn-grid .btn { height: 64px; border-radius: var(--radius-inner); justify-content: flex-start; padding: 0 18px; text-align: left; }
+.btn-grid .btn { min-height: 64px; height: auto; border-radius: var(--radius-inner); flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; padding: 10px 18px; text-align: left; background: var(--raised); }
 .btn-grid .btn span { color: var(--muted); font-weight: 400; font-size: 14px; display: block; }
 .segmented { display: flex; gap: 6px; background: var(--surface); border-radius: 999px; padding: 4px; width: max-content; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 .segmented::-webkit-scrollbar { display: none; }
