@@ -130,21 +130,23 @@ try { aloud = localStorage.getItem('archer_fan_aloud') === '1'; } catch (e) {}
 (() => { let n = 0, t; $('brand').addEventListener('click', () => { n++; clearTimeout(t); t = setTimeout(() => { n = 0; }, 1500); if (n >= 5) { n = 0; location.href = '/login?next=/'; } }); })();
 
 // Build progress and drag runs. Read once: nothing here is live.
-const PART_WORD = {installed: 'Installed', pending: 'On the way', planned: 'Planned'};
+const PART_WORD = {installed: 'Installed', bought: 'Bought', planned: 'Planned'};
+// The build list uses two sets of words; fold both into three.
+const fanStep = st => ['installed', 'installed_truck', 'installed_engine'].includes(st) ? 'installed' : ['ordered', 'on_hand', 'purchased'].includes(st) ? 'bought' : 'planned';
 fetch('/display_data').then(r => r.ok ? r.json() : null).then(d => {
   if (!d) return;
-  const parts = d.build_parts || [], done = parts.filter(p => p.status === 'installed').length;
+  const parts = (d.build_parts || []).map(p => Object.assign({}, p, {status: fanStep(p.status)})), done = parts.filter(p => p.status === 'installed').length;
   if (parts.length) {
     const pct = Math.round(done / parts.length * 100);
     $('build-pct').textContent = pct + '%';
-    const wait = parts.filter(p => p.status === 'pending').length;
-    $('build-detail').textContent = `${done} of ${parts.length} parts installed${wait ? `, ${wait} on the way` : ''}.`;
+    const wait = parts.filter(p => p.status === 'bought').length;
+    $('build-detail').textContent = `${done} of ${parts.length} parts installed${wait ? `, ${wait} bought and waiting` : ''}.`;
     parts.forEach(p => {
-      const seg = document.createElement('i'); seg.className = p.status === 'installed' ? 'on' : p.status === 'pending' ? 'half' : ''; $('build-segs').append(seg);
+      const seg = document.createElement('i'); seg.className = p.status === 'installed' ? 'on' : p.status === 'bought' ? 'half' : ''; $('build-segs').append(seg);
       const row = document.createElement('div'); row.className = 'list-row';
       const m = document.createElement('div'); m.className = 'main'; m.textContent = p.name || 'Part';
       const pill = document.createElement('span'); pill.className = 'pill' + (p.status === 'installed' ? ' good' : '');
-      pill.textContent = PART_WORD[p.status] || 'Planned';
+      pill.textContent = PART_WORD[p.status];
       row.append(m, pill); $('parts').append(row);
     });
   }

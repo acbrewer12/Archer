@@ -371,7 +371,7 @@ td .note { display: block; font-size: 13px; }
 .fuel-bar.low i { background: var(--caution); }
 
 /* ── Music ── */
-.music { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 28px; align-items: center; padding-top: 6px; max-width: 1000px; }
+.music { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 28px; align-items: center; padding-top: 6px; max-width: 1000px; min-height: 100%; align-content: center; }
 .cover { width: 260px; height: 260px; border-radius: var(--radius); background: var(--surface); overflow: hidden; display: grid; place-items: center; color: var(--faint); }
 .cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .track-title { font-size: 34px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; }
@@ -390,7 +390,9 @@ td .note { display: block; font-size: 13px; }
 
 /* ── Settings sheet ── */
 .sheet-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.6); display: grid; place-items: center; z-index: 20; padding: 16px; }
-.sheet { width: min(560px, 100%); max-height: 100%; overflow-y: auto; background: var(--surface); border-radius: var(--radius); padding: var(--pad); }
+.sheet::-webkit-scrollbar { display: none; }
+#sheet-title:focus { outline: none; }
+.sheet { width: min(560px, 100%); max-height: 100%; overflow-y: auto; scrollbar-width: none; background: var(--surface); border-radius: var(--radius); padding: var(--pad); }
 .sheet h2 { font-size: 22px; font-weight: 600; margin-bottom: 16px; }
 .setting { padding: 14px 0; border-top: 1px solid var(--raised); }
 .setting:first-of-type { border-top: 0; }
@@ -520,8 +522,8 @@ body.moving .turn-where { display: none; }
 .cams { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); margin-top: 18px; }
 .cam { background: var(--surface); border-radius: var(--radius); overflow: hidden; }
 .cam.wide { grid-column: 1 / -1; }
-.cam-view { position: relative; aspect-ratio: 16 / 9; background: var(--ground); display: grid; place-items: center; color: var(--muted); }
-.cam.wide .cam-view { aspect-ratio: auto; height: 250px; }
+.cam-view { position: relative; overflow: hidden; aspect-ratio: 16 / 9; background: var(--ground); display: grid; place-items: center; color: var(--muted); }
+.cam.wide .cam-view { aspect-ratio: auto; height: 210px; }
 .cam-view img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .cam-view:fullscreen { aspect-ratio: auto; height: 100%; }
 .cam-view:fullscreen img { object-fit: contain; }
@@ -556,7 +558,10 @@ body.moving .turn-where { display: none; }
 
 /* Show mode */
 .show-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 18px; }
-.show-grid button { height: 72px; border-radius: var(--radius-inner); background: var(--surface); font-size: 19px; font-weight: 500; }
+.show-grid button { min-height: 80px; padding: 12px 16px; border-radius: var(--radius-inner); background: var(--surface); font-size: 19px; font-weight: 500; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 4px; text-align: left; }
+.show-grid button b { font-weight: 600; }
+.show-grid button span { font-size: 14px; color: var(--muted); font-weight: 400; }
+.show-grid button[aria-pressed="true"] span { color: inherit; opacity: 0.75; }
 .show-grid button[aria-pressed="true"] { background: var(--invert-bg); color: var(--invert-ink); font-weight: 600; }
 .show-msg { margin-top: 18px; font-size: 22px; font-weight: 500; min-height: 32px; }
 
@@ -641,9 +646,9 @@ body.moving .turn-where { display: none; }
     </div>
     <!-- DRIVE -->
     <section class="screen" id="screen-drive" aria-labelledby="status-line">
-      <div class="offline-strip" role="status"></div>
       <div class="drive">
         <div class="drive-left">
+          <div class="offline-strip" role="status"></div>
           <div class="alert" id="alert" role="alert" hidden></div>
           <h1 class="status-line" id="status-line">Waiting for the truck</h1>
           <p class="status-sub" id="status-sub"></p>
@@ -924,17 +929,17 @@ body.moving .turn-where { display: none; }
     <section class="screen" id="screen-show" hidden aria-labelledby="show-title">
       <div class="page">
         <h1 class="page-title" id="show-title">Show mode</h1>
-        <p class="page-sub">Archer puts on a show through the speakers. Parked only.</p>
+        <p class="page-sub">Archer puts on a show with the lights, horn, exhaust and air ride. Parked only.</p>
         <div class="show-grid" id="show-grid">
-          <button type="button" data-mode="FLEX" aria-pressed="false">Flex</button>
-          <button type="button" data-mode="SLAM" aria-pressed="false">Slam</button>
-          <button type="button" data-mode="DRUNK" aria-pressed="false">Drunk</button>
-          <button type="button" data-mode="STALKER" aria-pressed="false">Stalker</button>
-          <button type="button" data-mode="KAREN" aria-pressed="false">Karen</button>
-          <button type="button" data-mode="STADIUM" aria-pressed="false">Stadium</button>
-          <button type="button" data-mode="THERAPY" aria-pressed="false">Therapy</button>
-          <button type="button" data-mode="CONCERT" aria-pressed="false">Concert</button>
-          <button type="button" data-mode="GOODBYE" aria-pressed="false">Goodbye</button>
+          <button type="button" data-mode="FLEX" data-label="Flex" aria-pressed="false"><b>Flex</b><span>Revs, opens the exhaust, amber lights</span></button>
+          <button type="button" data-mode="SLAM" data-label="Slam" aria-pressed="false"><b>Slam</b><span>Drops the truck to the ground</span></button>
+          <button type="button" data-mode="DRUNK" data-label="Drunk" aria-pressed="false"><b>Drunk</b><span>Sags one corner at a time</span></button>
+          <button type="button" data-mode="STALKER" data-label="Stalker" aria-pressed="false"><b>Stalker</b><span>Lights go dark, then the horn</span></button>
+          <button type="button" data-mode="KAREN" data-label="Karen" aria-pressed="false"><b>Karen</b><span>Asks for the manager</span></button>
+          <button type="button" data-mode="STADIUM" data-label="Stadium" aria-pressed="false"><b>Stadium</b><span>Crowd roar, lights up, full height</span></button>
+          <button type="button" data-mode="THERAPY" data-label="Therapy" aria-pressed="false"><b>Therapy</b><span>Seat heat and warm cab light</span></button>
+          <button type="button" data-mode="CONCERT" data-label="Concert" aria-pressed="false"><b>Concert</b><span>Speakers and subs all the way up</span></button>
+          <button type="button" data-mode="GOODBYE" data-label="Goodbye" aria-pressed="false"><b>Goodbye</b><span>Lowers, lights fade, alarm on</span></button>
         </div>
         <p class="show-msg" id="show-msg" role="status"></p>
       </div>
@@ -959,7 +964,7 @@ body.moving .turn-where { display: none; }
             <h2>Invite someone</h2>
             <p class="page-sub">Makes a code that works once.</p>
             <div class="sys-row">
-              <select id="inv-tier" aria-label="Access level"><option value="2">Tier 2</option><option value="3">Tier 3</option></select>
+              <select id="inv-tier" aria-label="Access level"><option value="2">Passenger</option><option value="3">Family</option></select>
               <button class="btn" type="button" id="inv-make">Make code</button>
             </div>
             <div class="code" id="inv-code" hidden></div>
@@ -1009,7 +1014,7 @@ body.moving .turn-where { display: none; }
 
 <div class="sheet-backdrop" id="sheet" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
-    <h2 id="sheet-title">Settings</h2>
+    <h2 id="sheet-title" tabindex="-1">Settings</h2>
     <div class="setting">
       <div class="label">Screen</div>
       <div class="desc">Day for sunlight, Night for a dim warm screen, Red to keep your eyes adjusted.</div>
@@ -1030,7 +1035,6 @@ body.moving .turn-where { display: none; }
     </div>
     <div class="setting"><div class="label">Vehicle</div><div class="desc" id="set-vehicle">Not set</div></div>
     <div class="setting"><div class="label">Data from</div><div class="desc" id="set-source">Waiting for the truck</div></div>
-    <div class="setting"><div class="label">This design</div><div class="desc">Archer v2, a fresh design for comparison (branch archer-redesign-v2). Cameras play a sample clip until a real camera is connected.</div></div>
     <div class="sheet-actions">
       <button class="btn danger" type="button" id="btn-logout">Sign out</button>
       <button class="btn primary" type="button" id="btn-close-sheet">Done</button>
@@ -1242,10 +1246,10 @@ function renderLink() {
   }
   const mode = d ? d.obd_mode : null;
   const words = {REAL_OBD: 'Live', EMULATED: 'Test data', BEAMNG: 'BeamNG', DISCONNECTED: 'No engine data'};
-  pill.textContent = words[mode] || 'Connecting';
+  pill.textContent = words[mode] || (d ? 'Connected' : 'Connecting');
   const fc = d ? num(d.fault_count) : null;
   detail.textContent = fc ? `${fc} fault code${fc === 1 ? '' : 's'}` : '';
-  $('set-source').textContent = {REAL_OBD: 'The truck, live', EMULATED: 'Test data from the emulator, not the truck', BEAMNG: 'BeamNG simulator', DISCONNECTED: 'No engine data (engine off or adapter unplugged)'}[mode] || 'Waiting for the truck';
+  $('set-source').textContent = {REAL_OBD: 'The truck, live', EMULATED: 'Test data from the emulator, not the truck', BEAMNG: 'BeamNG simulator', DISCONNECTED: 'No engine data (engine off or adapter unplugged)'}[mode] || (d ? 'Archer' : 'Waiting for the truck');
 }
 
 function vitalNode(key) {
@@ -1380,7 +1384,8 @@ function renderTruck(settled) {
   }
   if (d.battery_aux_live && num(d.battery_aux) != null) rows.push({name: 'Second battery', now: `${num(d.battery_aux).toFixed(1)} V`, normal: '12.4 V or more', peak: '-'});
   rows.push({name: 'Engine speed', now: `${Math.round(target.rpm).toLocaleString()} rpm`, normal: 'Redline 5,000', ownWords: true, peak: peaks.rpm ? `${Math.round(peaks.rpm.v).toLocaleString()} rpm` : '-'});
-  if (num(d.boost) != null) rows.push({name: 'Boost', now: `${num(d.boost).toFixed(1)} psi`, normal: '-', peak: peaks.boost ? `${peaks.boost.v.toFixed(1)} psi` : '-'});
+  // The stock LQ4 makes no boost, so the row only shows once boost has been seen.
+  if (num(d.boost) != null && peaks.boost && peaks.boost.v > 0.5) rows.push({name: 'Boost', now: `${num(d.boost).toFixed(1)} psi`, normal: '-', peak: peaks.boost ? `${peaks.boost.v.toFixed(1)} psi` : '-'});
   if (num(sd.afr) != null) rows.push({name: 'Air-fuel ratio', now: num(sd.afr).toFixed(1), normal: '14.7 at cruise', peak: '-'});
   if (num(d.engine_load) != null) rows.push({name: 'Engine load', now: `${Math.round(num(d.engine_load))}%`, normal: '-', peak: '-'});
   if (num(d.timing) != null) rows.push({name: 'Ignition timing', now: `${num(d.timing).toFixed(1)}°`, normal: '-', peak: '-'});
@@ -1590,7 +1595,8 @@ function drawHistory(vals, raw, mins) {
   out += `<polyline class="h-line" points="${pts.map((v, i) => x(i).toFixed(1) + ',' + y(v).toFixed(1)).join(' ')}"/>`;
   $('hist-y').innerHTML = ylab;
   $('hist-unit').textContent = 'in ' + H.unit;
-  const stamp = i => raw[i] && raw[i].timestamp ? String(raw[i].timestamp).slice(0, 5) : '';
+  // Same 12-hour clock as the top bar: 21:52 shows as 9:52.
+  const stamp = i => { const t = raw[i] && raw[i].timestamp ? String(raw[i].timestamp) : ''; const m = t.match(/^(\d{1,2}):(\d{2})/); if (!m) return ''; const h = (+m[1] % 12) || 12; return `${h}:${m[2]}`; };
   const L = raw.length - 1;
   $('hist-x').innerHTML = [0, 0.25, 0.5, 0.75, 1].map(k => `<span style="left:${k * 100}%">${stamp(Math.round(k * L))}</span>`).join('');
   svg.innerHTML = out;
@@ -1654,7 +1660,7 @@ document.querySelectorAll('[data-theme-choice]').forEach(b => b.addEventListener
 // ── Settings sheet (parked only) ──
 function openSheet() {
   if (moving) { toast('Settings open when you\'re stopped.'); return; }
-  $('sheet').hidden = false; $('btn-close-sheet').focus();
+  $('sheet').hidden = false; const sh = $('sheet').querySelector('.sheet'); sh.scrollTop = 0; $('sheet-title').focus({preventScroll: true});
 }
 function closeSheet() { $('sheet').hidden = true; $('settings-btn').focus(); }
 $('settings-btn').addEventListener('click', openSheet);
@@ -1960,7 +1966,9 @@ document.querySelectorAll('.cam[data-cam]').forEach(card => {
 
 // ── Build list ──
 const PART_STEPS = ['ordered', 'on_hand', 'installed_truck', 'installed_engine'];
-const PART_WORD = {ordered: 'Ordered', on_hand: 'On hand', installed_truck: 'In truck', installed_engine: 'On engine'};
+const PART_WORD = {planned: 'Planned', ordered: 'Ordered', on_hand: 'On hand', installed_truck: 'In truck', installed_engine: 'On engine'};
+// Older parts use installed, purchased or pending. Read them as the nearest step so no part goes missing.
+const partStep = st => ({installed: 'installed_truck', purchased: 'on_hand', pending: 'planned'})[st] || (PART_WORD[st] ? st : 'planned');
 const PHASE_WORD = {1: 'Phase 1: stock LQ4 6.0L', 2: 'Phase 2: LSA supercharged', 3: 'Phase 3: built motor'};
 let buildKey = '', removeArmed = null, removeTimer = null;
 function renderBuild(parts) {
@@ -1974,6 +1982,7 @@ function renderBuild(parts) {
   }
   $('bld-phase').textContent = d && PHASE_WORD[d.build_phase] ? PHASE_WORD[d.build_phase] : '';
   if (!parts) return;
+  parts = parts.map(x => Object.assign({}, x, {status: partStep(x.status)}));
   const done = parts.filter(x => x.status === 'installed_engine' || x.status === 'installed_truck').length;
   setValue($('bld-pct'), parts.length ? String(Math.round(done / parts.length * 100)) : '-', parts.length ? '%' : '');
   $('bld-left').textContent = parts.length ? (done === parts.length ? 'All installed' : `${parts.length - done} to install`) : '';
@@ -1985,7 +1994,7 @@ function renderBuild(parts) {
   buildKey = key;
   const list = $('bld-list'); list.textContent = '';
   if (!parts.length) { const e = document.createElement('p'); e.className = 'empty'; e.textContent = 'No parts yet.'; list.appendChild(e); return; }
-  ['installed_engine', 'installed_truck', 'on_hand', 'ordered'].forEach(st => {
+  ['installed_engine', 'installed_truck', 'on_hand', 'ordered', 'planned'].forEach(st => {
     const grp = parts.filter(x => x.status === st);
     if (!grp.length) return;
     const h = document.createElement('div'); h.className = 'build-group'; h.textContent = `${PART_WORD[st]} (${grp.length})`; list.appendChild(h);
@@ -2079,7 +2088,7 @@ $('launch-btn').addEventListener('click', async () => {
 // ── Show mode ──
 document.querySelectorAll('#show-grid button').forEach(b => b.addEventListener('click', async () => {
   document.querySelectorAll('#show-grid button').forEach(x => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
-  $('show-msg').textContent = `${b.textContent} mode on.`;
+  $('show-msg').textContent = `${b.dataset.label} on.`;
   try {
     const r = await fetch('/voice_command', {method: 'POST', headers: csrfHeaders(), body: JSON.stringify({command: b.dataset.mode.toLowerCase()})});
     const j = await r.json();
