@@ -144,7 +144,8 @@ textarea.field { resize: vertical; min-height: 96px; }
 /* Fuel gauge on a figure: the bar reads E to F like the cluster. */
 .figure .band { margin-top: 12px; }
 .mark.low { background: var(--caution); }
-body.moving .scale-words .band-words { display: none; }
+body.moving .scale-words .band-words { visibility: hidden; }
+.figure .v.words, body.moving .figure .v.words { font-family: "Inter", system-ui, sans-serif; font-size: 22px; line-height: 1.3; padding-top: 8px; }
 
 /* Moving (over 10 mph): fewer words, bigger numbers, nothing to type. */
 body.moving .hide-moving { display: none !important; }
