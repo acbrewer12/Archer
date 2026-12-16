@@ -401,6 +401,8 @@ td .note { display: block; font-size: 13px; }
 .segmented button { height: 48px; padding: 0 20px; border-radius: 999px; color: var(--nav-idle); font-weight: 500; }
 .segmented button[aria-pressed="true"] { background: var(--raised); color: var(--text); }
 .sheet-actions { display: flex; gap: 10px; justify-content: space-between; margin-top: 18px; }
+/* Done stays in view on the 600-pixel screen even when the sheet scrolls. */
+.sheet .sheet-actions { position: sticky; bottom: calc(-1 * var(--pad)); background: var(--surface); padding: 12px 0 var(--pad); margin-bottom: calc(-1 * var(--pad)); }
 .btn { height: 48px; padding: 0 22px; border-radius: 999px; background: var(--raised); font-weight: 500; }
 .btn.primary { background: var(--invert-bg); color: var(--invert-ink); font-weight: 600; }
 .btn.danger { color: var(--alarm); }
