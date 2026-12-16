@@ -218,6 +218,7 @@ main {
 body.offline .offline-strip { display: block; }
 body.offline .live-value { color: var(--faint) !important; }
 body.offline .marker { background: var(--faint) !important; }
+body.offline .status-line, body.offline .status-sub { color: var(--faint) !important; }
 
 /* Warning: one steady block in the reading's own colour, words first. */
 .alert {
@@ -1178,6 +1179,10 @@ function notePeak(k, v) {
 function setOffline(on) {
   offline = on;
   document.body.classList.toggle('offline', on);
+  // The big sentence was true when the truck last answered, not now.
+  const sl = $('status-line');
+  if (on && !sl.dataset.live) { sl.dataset.live = sl.textContent; sl.textContent = 'Last known: ' + sl.textContent; }
+  else if (!on && sl.dataset.live) { if (sl.textContent === 'Last known: ' + sl.dataset.live) sl.textContent = sl.dataset.live; delete sl.dataset.live; }
   renderLink();
 }
 
