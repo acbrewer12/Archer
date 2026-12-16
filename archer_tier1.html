@@ -405,6 +405,18 @@ td .note { display: block; font-size: 13px; }
   font-weight: 500; z-index: 30;
 }
 
+
+/* Trip history: one line chart at a time, the normal range shaded behind it. */
+.hist-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+.hist-head h2 { margin: 0; flex: 1; }
+.hist-svg { display: block; width: 100%; height: 220px; }
+.hist-svg .h-band { fill: var(--band); opacity: 0.55; }
+.hist-svg .h-grid { stroke: var(--raised); stroke-width: 1; }
+.hist-svg .h-line { fill: none; stroke: var(--text); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.hist-svg .h-axis { fill: var(--faint); font-family: var(--gauge-face); font-size: 14px; }
+.hist-sum { display: flex; gap: 22px; flex-wrap: wrap; margin-top: 8px; color: var(--muted); }
+.hist-sum b { font-family: var(--gauge-face); font-size: 20px; color: var(--text); font-weight: 600; margin-left: 4px; }
+
 /* ── Phone / narrow portrait ── */
 @media (max-width: 899px), (orientation: portrait) {
   :root { --pad: 16px; --top: 52px; }
@@ -719,6 +731,21 @@ body.moving .turn-where { display: none; }
           <div class="figure"><div class="k">Average</div><div class="v"><span class="live-value" id="trip-mpg">-</span><small>mpg</small></div><div class="s" id="trip-mpg-inst"></div></div>
           <div class="figure"><div class="k">Fuel used</div><div class="v"><span class="live-value" id="trip-fuel">-</span><small>gal</small></div></div>
           <div class="figure"><div class="k">Drive score</div><div class="v"><span class="live-value" id="trip-score">-</span><small>of 100</small></div></div>
+        </div>
+        <div class="panel" style="margin-top:18px" id="hist">
+          <div class="hist-head">
+            <h2>Last <span id="hist-mins">30</span> minutes</h2>
+            <div class="segmented" id="hist-pick" role="group" aria-label="Which reading to chart" style="margin:0">
+              <button data-h="speed" aria-pressed="true">Speed</button>
+              <button data-h="coolant_temp" aria-pressed="false">Coolant</button>
+              <button data-h="trans_temp" aria-pressed="false">Trans</button>
+              <button data-h="rpm" aria-pressed="false">Engine</button>
+              <button data-h="battery_v" aria-pressed="false">Battery</button>
+            </div>
+          </div>
+          <svg class="hist-svg" id="hist-svg" viewBox="0 0 1000 220" preserveAspectRatio="none" role="img" aria-label="History chart"></svg>
+          <div class="hist-sum" id="hist-sum"><span>No history yet. It fills in while the engine runs.</span></div>
+          <div class="hist-sum" id="trip-more"></div>
         </div>
         <div class="grid-2">
           <div class="panel">
@@ -1484,6 +1511,66 @@ function frame() {
 }
 
 // ── Navigation ──
+// ── Trip history chart ──
+// Archer keeps one reading a second for the last hour (/sensor_history).
+// The chart shows the last 30 minutes of one reading, thinned to about 240
+// points so a phone can draw it, with the normal range shaded behind it.
+const HIST = {
+  speed:        {name: 'Speed', unit: 'mph', dp: 0},
+  coolant_temp: {name: 'Coolant', unit: '°F', dp: 0, normal: [160, 210]},
+  trans_temp:   {name: 'Trans temp', unit: '°F', dp: 0, normal: [150, 220]},
+  rpm:          {name: 'Engine', unit: 'rpm', dp: 0},
+  battery_v:    {name: 'Battery', unit: 'V', dp: 1, normal: [13, 14.8]},
+};
+let histKey = 'speed', histTimer = null;
+async function loadHistory() {
+  const mins = 30;
+  try {
+    const r = await fetch(`/sensor_history?sensor=${histKey}&minutes=${mins}`);
+    const j = await r.json();
+    drawHistory((j.data || []).map(p => num(p.value)).filter(v => v != null), j.data || [], mins);
+  } catch (e) { $('hist-sum').innerHTML = '<span>History is not available right now.</span>'; }
+  try {
+    const t = await (await fetch('/trip_stats')).json();
+    const bits = [];
+    if (num(t.trip_time_minutes) > 0) bits.push(`Time<b>${Math.round(num(t.trip_time_minutes))} min</b>`);
+    if (num(t.avg_speed_mph) > 0) bits.push(`Average<b>${Math.round(num(t.avg_speed_mph))} mph</b>`);
+    if (num(t.max_speed_mph) > 0) bits.push(`Top<b>${Math.round(num(t.max_speed_mph))} mph</b>`);
+    if (num(t.hard_braking_events) > 0) bits.push(`Hard stops<b>${Math.round(num(t.hard_braking_events))}</b>`);
+    $('trip-more').innerHTML = bits.map(b => `<span>${b}</span>`).join('');
+  } catch (e) {}
+}
+function drawHistory(vals, raw, mins) {
+  const H = HIST[histKey], svg = $('hist-svg');
+  if (vals.length < 2) { svg.innerHTML = ''; $('hist-sum').innerHTML = '<span>No history yet. It fills in while the engine runs.</span>'; return; }
+  const step = Math.max(1, Math.floor(vals.length / 240));
+  const pts = vals.filter((_, i) => i % step === 0);
+  let lo = Math.min(...pts), hi = Math.max(...pts);
+  if (H.normal) { lo = Math.min(lo, H.normal[0]); hi = Math.max(hi, H.normal[1]); }
+  if (histKey === 'speed' || histKey === 'rpm') lo = 0;
+  const pad = (hi - lo) * 0.08 || 1; lo -= histKey === 'speed' || histKey === 'rpm' ? 0 : pad; hi += pad;
+  const W = 1000, Hh = 220, top = 8, bot = 24;
+  const y = v => top + (1 - (v - lo) / (hi - lo)) * (Hh - top - bot);
+  const x = i => i / (pts.length - 1) * W;
+  let out = '';
+  for (let g = 0; g <= 3; g++) { const yy = top + g * (Hh - top - bot) / 3; out += `<line class="h-grid" x1="0" x2="${W}" y1="${yy}" y2="${yy}"/>`; }
+  if (H.normal) out += `<rect class="h-band" x="0" width="${W}" y="${y(H.normal[1])}" height="${y(H.normal[0]) - y(H.normal[1])}"/>`;
+  out += `<polyline class="h-line" points="${pts.map((v, i) => x(i).toFixed(1) + ',' + y(v).toFixed(1)).join(' ')}"/>`;
+  const first = raw[0] && raw[0].timestamp, last = raw[raw.length - 1] && raw[raw.length - 1].timestamp;
+  if (first) out += `<text class="h-axis" x="4" y="${Hh - 6}">${String(first).slice(0, 5)}</text>`;
+  if (last) out += `<text class="h-axis" x="${W - 4}" y="${Hh - 6}" text-anchor="end">${String(last).slice(0, 5)}</text>`;
+  svg.innerHTML = out;
+  svg.setAttribute('aria-label', `${H.name} over the last ${mins} minutes`);
+  const f = v => (H.dp ? v.toFixed(H.dp) : Math.round(v).toLocaleString());
+  const mn = Math.min(...vals), mx = Math.max(...vals), now = vals[vals.length - 1];
+  $('hist-sum').innerHTML = `<span>Now<b>${f(now)} ${H.unit}</b></span><span>Low<b>${f(mn)}</b></span><span>High<b>${f(mx)}</b></span>${H.normal ? `<span>Shaded: normal ${H.normal[0]} to ${H.normal[1]} ${H.unit}</span>` : ''}`;
+}
+document.querySelectorAll('#hist-pick button').forEach(b => b.onclick = () => {
+  histKey = b.dataset.h;
+  document.querySelectorAll('#hist-pick button').forEach(x => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
+  loadHistory();
+});
+
 function show(name) {
   if (moving && LOCKED.includes(name)) { toast(`${lockedWord(name)} when you're stopped.`); return; }
   screen = name;
@@ -1500,6 +1587,8 @@ function show(name) {
   if (name === 'cams') renderCams();
   if (name === 'build') renderBuild();
   if (name === 'launch') renderLaunch();
+  clearInterval(histTimer);
+  if (name === 'trip') { loadHistory(); histTimer = setInterval(loadHistory, 30000); }
   if (name === 'system') { loadCode(); loadLog(); renderReqLog(); }
   render();
 }
