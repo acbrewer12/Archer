@@ -32,9 +32,12 @@
   // 0 psi oil and 12.5 V are normal with the engine off, so those two are
   // only judged after the engine has run over 400 rpm for 3 seconds.
   let engOnSince = 0;
-  function engineSettled(rpm) {
+  function engineSettled(rpm, mph) {
     if (!(rpm > 400)) { engOnSince = 0; return false; }
     if (!engOnSince) engOnSince = Date.now();
+    // Rolling down the road, the engine has been running a while, even if
+    // this page only just opened.
+    if (mph > 5) return true;
     return Date.now() - engOnSince > 3000;
   }
   // Returns {state, word, alert}. state: good | cold | caution | alarm | off.
@@ -112,7 +115,7 @@
         takeReading('coolant', d.coolant); takeReading('oilTemp', d.oil_temp); takeReading('battery', d.battery);
         takeReading('oilPsi', sd.oil_pressure); takeReading('transTemp', sd.trans_temp);
         updateMoving(num(d.speed) || 0);
-        onData(d, engineSettled(num(d.rpm)));
+        onData(d, engineSettled(num(d.rpm), num(d.speed) || 0));
       } catch (e) {
         fails++;
         if (fails >= 4 && !offline) setOffline(true);
