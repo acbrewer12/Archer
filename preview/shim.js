@@ -8,12 +8,12 @@
   try { if (screen) sessionStorage.setItem('archer_v2_screen', screen); localStorage.setItem('archer_onboarded', '1'); } catch (e) {}
   const base = {
     vehicle_name: 'Sierra 2500HD', speed: 42, rpm: 1850, coolant: 196, oil_temp: 205, battery: 14.1,
-    sensor_data: {oil_pressure: 42, trans_temp: 178, gear_pos: 3}, gear: 'D', prndl: 'D', current_gear: 3, boost: 0,
+    sensor_data: {oil_pressure: 42, trans_temp: 178, gear_pos: 3}, gear: 'D', prndl: 'D', current_gear: 3, boost: 0, obd_mode: 'REAL_OBD',
     weather: '41F clear', fuel_range: 212, fuel_gal: 18.4, fuel_pct: 54, drive_score: 92, drive_grade: 'A',
     road: 'MO-19', fault_count: 0, drive_mode: 'comfort', archer_msg: 'All systems normal.', tc_on: true,
     trip_distance: 23.4, trip_mpg: 13.2, trip_mpg_inst: 14.8, trip_fuel_used: 1.77, odometer: 214380,
     best_060: 8.9, obd_connected: true, link_ok: true,
-    build_parts: [{name: 'Cold air intake', status: 'installed'}, {name: 'Cat-back exhaust', status: 'installed'}, {name: 'Tuner', status: 'pending'}, {name: 'Leveling kit', status: 'planned'}],
+    build_parts: [{id: 'p1', name: 'Cold air intake', part_number: 'K&N 63-3082', status: 'installed_engine', hp_gain: 8, tq_gain: 6}, {id: 'p2', name: 'Cat-back exhaust', status: 'installed_truck', hp_gain: 10, tq_gain: 8}, {id: 'p3', name: 'Tuner', status: 'on_hand'}, {id: 'p4', name: 'Leveling kit', status: 'pending'}],
     drag_recent_runs: [{et: 15.82, mph: 86, date: 'Nov 30'}, {et: 15.61, mph: 87, date: 'Dec 7'}],
   };
   if (scene === 'parked') Object.assign(base, {speed: 0, rpm: 0, coolant: 92, oil_temp: 88, battery: 12.6, sensor_data: {oil_pressure: 0, trans_temp: 80, gear_pos: 1}, gear: 'P', prndl: 'P'});
