@@ -219,6 +219,9 @@ body.offline .offline-strip { display: block; }
 body.offline .live-value { color: var(--faint) !important; }
 body.offline .marker { background: var(--faint) !important; }
 body.offline .status-line, body.offline .status-sub { color: var(--faint) !important; }
+body.offline .st-good, body.offline .st-cold { color: var(--faint) !important; }
+body.offline .tach-fill { background: var(--faint) !important; }
+body.offline .tach-zone { opacity: 0.15; }
 
 /* Warning: one steady block in the reading's own colour, words first. */
 .alert {
@@ -1101,6 +1104,9 @@ let engOnSince = 0;
 function engineSettled(rpm) {
   if (!(rpm > 400)) { engOnSince = 0; return false; }
   if (!engOnSince) engOnSince = Date.now();
+  // Rolling down the road, the engine has been running a while, even if
+  // this page only just opened.
+  if (target.speed > 5) return true;
   return Date.now() - engOnSince > 3000;
 }
 

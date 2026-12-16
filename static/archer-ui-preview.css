@@ -95,6 +95,7 @@ body.offline .offline-strip { display: block; }
 body.offline .live { color: var(--faint) !important; }
 body.offline .band .mark { background: var(--faint) !important; }
 body.offline .status:not(.caution):not(.alarm) .line, body.offline .st-good, body.offline .st-cold { color: var(--faint); }
+body.offline .rpm-bar i, body.offline .limit-bar .fill { background: var(--faint) !important; }
 
 .pill { display: inline-flex; align-items: center; height: 28px; padding: 0 12px; border-radius: 999px; font-size: 14px; font-weight: 500; white-space: nowrap; background: var(--neutral-bg); }
 .pill.caution { background: var(--caution-bg); color: var(--caution); }
