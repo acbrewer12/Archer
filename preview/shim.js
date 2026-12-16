@@ -8,7 +8,7 @@
   try { if (screen) sessionStorage.setItem('archer_v2_screen', screen); localStorage.setItem('archer_onboarded', '1'); } catch (e) {}
   const base = {
     vehicle_name: 'Sierra 2500HD', speed: 42, rpm: 1850, coolant: 196, oil_temp: 205, battery: 14.1,
-    sensor_data: {oil_pressure: 42, trans_temp: 178, gear_pos: 3}, gear: 'D', prndl: 'D', current_gear: 3, boost: 0, obd_mode: 'REAL_OBD',
+    sensor_data: {oil_pressure: 42, trans_temp: 178, gear_pos: 3}, gear: 'D', prndl: 'D', current_gear: 3, boost: 0, obd_mode: 'REAL_OBD', build_power: {crank_hp: 333, crank_tq: 379, wheel_hp: 280, wheel_tq: 318}, build_phase: 1,
     weather: '41F clear', fuel_range: 212, fuel_gal: 18.4, fuel_pct: 54, drive_score: 92, drive_grade: 'A',
     road: 'MO-19', fault_count: 0, drive_mode: 'comfort', archer_msg: 'All systems normal.', tc_on: true,
     trip_distance: 23.4, trip_mpg: 13.2, trip_mpg_inst: 14.8, trip_fuel_used: 1.77, odometer: 214380,
