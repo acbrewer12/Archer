@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="shim.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Archer · Family</title>
+<link rel="stylesheet" href="../static/archer-ui-preview.css">
+<style>
+/* Family: a friendly, read-only look at the truck. One sentence that says
+   whether all is well, then the few numbers people actually ask about. */
+.health .list-row { display: block; }
+.health .head { display: flex; align-items: baseline; gap: 10px; }
+.health .name { flex: 1; color: var(--muted); }
+.health .word { font-size: 14px; font-weight: 500; }
+.health .val { font-family: var(--gauge-face); font-size: 24px; font-weight: 600; }
+.health .val small { font-family: "Inter", sans-serif; font-size: 14px; color: var(--muted); font-weight: 500; margin-left: 2px; }
+.ask { display: flex; gap: 10px; margin-top: 4px; }
+.ask .field { flex: 1; }
+.answer { margin-top: 12px; font-size: 18px; line-height: 1.4; }
+.answer.waiting { color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="topbar">
+    <div class="brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3 3 20h18L12 3Z"/><path d="M8 15h8"/></svg>Archer</div>
+    <div class="who" id="vehicle">2006 GMC SIERRA 2500HD</div>
+    <div class="spacer"></div>
+    <div class="clock" id="clock">--:--</div>
+  </header>
+
+  <div class="offline-strip" role="status"></div>
+
+  <div class="status" id="status" role="status" aria-live="polite">
+    <div class="line" id="status-line">Waiting for the truck</div>
+    <div class="more" id="status-more">This page fills in once the truck answers.</div>
+  </div>
+
+  <div class="figures section">
+    <div class="figure"><div class="k">Speed</div><div class="v"><span class="live" id="speed">-</span><small>mph</small></div></div>
+    <div class="figure"><div class="k">Engine</div><div class="v"><span class="live" id="rpm">-</span><small>rpm</small></div></div>
+    <div class="figure"><div class="k">Fuel left</div><div class="v"><span class="live" id="range">-</span><small>mi</small></div><div class="s" id="fuel-s"></div></div>
+    <div class="figure"><div class="k">Outside</div><div class="v"><span class="live" id="out">-</span></div><div class="s" id="out-s"></div></div>
+  </div>
+
+  <div class="grid-2 section">
+    <div class="panel health">
+      <h2>How the truck is doing</h2>
+      <div class="list-row"><div class="head"><span class="name">Engine temp</span><span class="word" id="cool-w"></span><span class="val live"><span id="cool">-</span><small>°F</small></span></div><div class="band"><div class="normal" id="cool-n"></div><div class="mark" id="cool-m"></div></div></div>
+      <div class="list-row"><div class="head"><span class="name">Oil temp</span><span class="word" id="oil-w"></span><span class="val live"><span id="oil">-</span><small>°F</small></span></div><div class="band"><div class="normal" id="oil-n"></div><div class="mark" id="oil-m"></div></div></div>
+      <div class="list-row"><div class="head"><span class="name">Transmission</span><span class="word" id="trans-w"></span><span class="val live"><span id="trans">-</span><small>°F</small></span></div><div class="band"><div class="normal" id="trans-n"></div><div class="mark" id="trans-m"></div></div></div>
+      <div class="list-row"><div class="head"><span class="name">Battery</span><span class="word" id="bat-w"></span><span class="val live"><span id="bat">-</span><small>V</small></span></div><div class="band"><div class="normal" id="bat-n"></div><div class="mark" id="bat-m"></div></div></div>
+      <p class="note hide-moving">The grey part of each bar is normal. The white mark is where it is now.</p>
+    </div>
+    <div class="panel">
+      <h2>This drive</h2>
+      <div class="list-row"><div class="main"><b>Drive score</b><span id="grade-s">How smooth the driving has been</span></div><div class="val live" id="score">-</div></div>
+      <div class="list-row"><div class="main"><b>Road</b></div><div class="val live" id="road" style="font-family:Inter,sans-serif;font-size:16px">-</div></div>
+      <div class="list-row"><div class="main"><b>Drive mode</b></div><div class="val live" id="mode" style="font-family:Inter,sans-serif;font-size:16px">-</div></div>
+      <div class="list-row"><div class="main"><b>Check engine</b><span id="faults-s"></span></div><div class="val live" id="faults" style="font-family:Inter,sans-serif;font-size:16px">-</div></div>
+    </div>
+  </div>
+
+  <div class="panel section">
+    <h2>Ask Archer</h2>
+    <form class="ask" id="ask-form">
+      <label class="sr" for="ask" hidden>Question for Archer</label>
+      <input class="field" id="ask" autocomplete="off" placeholder="How far to the next gas station?" maxlength="200">
+      <button class="btn" type="button" id="speak" hidden>Speak</button>
+      <button class="btn primary" type="submit">Ask</button>
+    </form>
+    <div class="answer" id="answer" aria-live="polite"></div>
+  </div>
+
+  <div class="section hide-moving" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+    <span class="page-sub" style="margin:0">Screen</span>
+    <div class="segmented" role="group" aria-label="Screen colours">
+      <button data-theme-btn="dark" onclick="Archer.setTheme('dark','archer_family_theme')">Dark</button>
+      <button data-theme-btn="day" onclick="Archer.setTheme('day','archer_family_theme')">Day</button>
+      <button data-theme-btn="night" onclick="Archer.setTheme('night','archer_family_theme')">Night</button>
+    </div>
+  </div>
+</div>
+
+<script src="../static/archer-live.js"></script>
+<script>
+const A = Archer, $ = id => document.getElementById(id);
+A.loadTheme('archer_family_theme');
+A.clock('clock');
+[['coolant', 'cool'], ['oilTemp', 'oil'], ['transTemp', 'trans'], ['battery', 'bat']].forEach(([k, id]) => A.bandNormal(k, $(id + '-n')));
+
+// Friendlier words than the Owner page, same thresholds underneath.
+const FRIENDLY = {good: 'All good', cold: 'Warming up', caution: 'Keep an eye on it', alarm: 'Needs attention', off: ''};
+
+A.start((d, settled) => {
+  const n = A.num;
+  $('speed').textContent = n(d.speed) == null ? '-' : Math.round(n(d.speed));
+  $('rpm').textContent = n(d.rpm) == null ? '-' : Math.round(n(d.rpm)).toLocaleString();
+  $('range').textContent = n(d.fuel_range) > 0 ? Math.round(n(d.fuel_range)) : '-';
+  $('fuel-s').textContent = n(d.fuel_gal) > 0 ? `${n(d.fuel_gal).toFixed(1)} gal in the tank` : '';
+  const wx = typeof d.weather === 'string' ? d.weather.match(/(-?\d+)\s*°?\s*F?\s*(.*)/i) : null;
+  $('out').textContent = wx ? wx[1] + '°' : '-';
+  $('out-s').textContent = wx && wx[2] ? wx[2].trim() : '';
+
+  const js = {};
+  [['coolant', 'cool'], ['oilTemp', 'oil'], ['transTemp', 'trans'], ['battery', 'bat']].forEach(([k, id]) => {
+    js[k] = A.showVital(k, settled, {value: id, mark: id + '-m'});
+    const w = $(id + '-w'); w.textContent = FRIENDLY[js[k].state] ?? ''; w.className = 'word st-' + js[k].state;
+  });
+
+  const score = n(d.drive_score);
+  $('score').textContent = score != null ? Math.round(score) : '-';
+  $('grade-s').textContent = score != null && d.drive_grade ? `Grade ${d.drive_grade}, out of 100` : 'How smooth the driving has been';
+  $('road').textContent = d.road && !/^(none|--)$/i.test(d.road) ? d.road : '-';
+  $('mode').textContent = d.drive_mode ? String(d.drive_mode).charAt(0).toUpperCase() + String(d.drive_mode).slice(1).toLowerCase() : '-';
+  const faults = n(d.fault_count);
+  $('faults').textContent = faults == null ? '-' : faults ? `${faults} stored` : 'Clear';
+  $('faults').className = 'val live ' + (faults ? 'st-caution' : '');
+  $('faults-s').textContent = faults ? 'Ayden can see what they are' : '';
+
+  // One sentence first. Serious things come before friendly ones.
+  const w = A.worst(settled), st = $('status');
+  if (w) {
+    st.className = 'status ' + w.state;
+    $('status-line').textContent = w.alert || `${A.READINGS[w.key].name} needs attention`;
+    $('status-more').textContent = 'Ayden sees this on the main screen too.';
+  } else {
+    st.className = 'status';
+    const warm = js.coolant.state === 'cold';
+    $('status-line').textContent = n(d.speed) > 0 ? 'The truck is running fine.' : (warm ? 'The engine is warming up.' : 'The truck is parked and fine.');
+    $('status-more').textContent = d.archer_msg ? String(d.archer_msg) : 'Nothing needs anyone right now.';
+  }
+}, 1000);
+
+// Ask Archer: typed, or spoken where the phone supports it.
+async function ask(q) {
+  q = q.trim(); if (!q) return;
+  const a = $('answer'); a.className = 'answer waiting'; a.textContent = 'Thinking…';
+  try {
+    const r = await A.post('/voice_command', {command: q});
+    const d = await r.json().catch(() => ({}));
+    a.className = 'answer';
+    a.textContent = r.ok ? (d.response || 'Got it.') : (d.error || "Archer couldn't answer that from this page.");
+  } catch (e) { a.className = 'answer'; a.textContent = "Can't reach Archer right now."; }
+}
+$('ask-form').addEventListener('submit', e => { e.preventDefault(); ask($('ask').value); $('ask').value = ''; });
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (SR) {
+  const b = $('speak'); b.hidden = false;
+  b.onclick = () => {
+    const rec = new SR(); rec.lang = 'en-US';
+    b.textContent = 'Listening…';
+    rec.onresult = e => ask(e.results[0][0].transcript);
+    rec.onend = () => { b.textContent = 'Speak'; };
+    rec.start();
+  };
+}
+</script>
+</body>
+</html>

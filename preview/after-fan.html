@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="shim.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Archer · Fan page</title>
+<link rel="stylesheet" href="../static/archer-ui-preview.css">
+<style>
+/* Fan page: public. It shows the build and answers questions. It shows no
+   live readings, so nobody can tell from here where the truck is or what
+   it's doing right now. */
+.hero { padding: 18px 0 6px; }
+.hero h1 { font-size: 40px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; }
+.hero p { color: var(--muted); font-size: 18px; margin-top: 8px; max-width: 640px; }
+.figure .v.words { font-family: "Inter", sans-serif; font-size: 22px; line-height: 1.3; padding-top: 6px; }
+.prog { height: 10px; border-radius: 5px; background: var(--track); overflow: hidden; margin-top: 8px; }
+.prog i { display: block; height: 100%; width: 0; background: var(--text); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.chips .btn { min-height: 44px; padding: 0 16px; background: var(--raised); }
+.chat { display: flex; flex-direction: column; gap: 10px; max-height: 420px; overflow-y: auto; }
+.msg { max-width: 85%; padding: 12px 16px; border-radius: var(--radius-inner); line-height: 1.4; }
+.msg.you { align-self: flex-end; background: var(--raised); }
+.msg.archer { align-self: flex-start; background: var(--ground); border: 1px solid var(--raised); }
+.msg .like { display: inline-flex; margin-top: 8px; min-height: 36px; padding: 0 12px; border-radius: 999px; background: var(--surface); font-size: 14px; color: var(--muted); align-items: center; }
+.msg .like[aria-pressed="true"] { color: var(--text); }
+.send { display: flex; gap: 10px; margin-top: 14px; }
+.send .field { flex: 1; }
+.topbar a { color: var(--text); text-decoration: none; }
+.topbar .acct { min-height: 44px; padding: 0 16px; border-radius: 999px; background: var(--surface); display: inline-flex; align-items: center; font-weight: 500; white-space: nowrap; }
+@media (max-width: 720px) { .hero h1 { font-size: 30px; } .hero p { font-size: 16px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="topbar">
+    <div class="brand" id="brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3 3 20h18L12 3Z"/><path d="M8 15h8"/></svg>Archer</div>
+    <div class="spacer"></div>
+    <span class="page-sub" style="margin:0" id="likes"></span>
+    <span id="acct"></span>
+  </header>
+
+  <section class="hero">
+    <h1>Meet Archer</h1>
+    <p>A 2006 GMC Sierra 2500HD with a homemade computer that reads the engine and talks back. Ask it anything about the build.</p>
+  </section>
+
+  <div class="figures section">
+    <div class="figure"><div class="k">Engine</div><div class="v words">6.0L V8</div><div class="s">LQ4</div></div>
+    <div class="figure"><div class="k">Transmission</div><div class="v words">4L80E</div><div class="s">4-speed automatic</div></div>
+    <div class="figure"><div class="k">Drive</div><div class="v words">4x4</div><div class="s">SLT trim</div></div>
+    <div class="figure"><div class="k">Home</div><div class="v words">Salem, MO</div><div class="s">Missouri</div></div>
+  </div>
+
+  <div class="grid-2 section">
+    <div class="panel">
+      <h2>Build progress <span class="aside" id="build-pct"></span></h2>
+      <div class="prog" aria-hidden="true"><i id="build-fill"></i></div>
+      <p class="page-sub" id="build-detail">Parts show here once they're logged.</p>
+    </div>
+    <div class="panel">
+      <h2>Recent drag runs</h2>
+      <div id="runs"><p class="page-sub">No runs logged yet.</p></div>
+    </div>
+  </div>
+
+  <div class="panel section">
+    <h2>Ask Archer</h2>
+    <div class="chips" id="chips">
+      <button class="btn" data-q="What mods does Archer have?">What mods?</button>
+      <button class="btn" data-q="What is the build plan?">The build plan</button>
+      <button class="btn" data-q="What is your best quarter mile time?">Best quarter mile</button>
+      <button class="btn" data-q="What fuel does Archer run?">What fuel?</button>
+      <button class="btn" data-q="What boost does Archer make?">Boost?</button>
+    </div>
+    <div class="chat" id="chat" aria-live="polite"></div>
+    <form class="send" id="send">
+      <input class="field" id="q" autocomplete="off" maxlength="300" placeholder="Ask about the truck" aria-label="Your question">
+      <button class="btn primary" type="submit">Ask</button>
+    </form>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">
+      <button class="btn quiet" id="aloud" aria-pressed="false">Read answers aloud: off</button>
+      <button class="btn quiet" id="clear" hidden>Clear saved chat</button>
+    </div>
+  </div>
+  <p class="note">Archer answers from what Ayden has logged about the build. It never shows where the truck is.</p>
+</div>
+
+<script>
+const USER = window.ARCHER_USER || null;
+const $ = id => document.getElementById(id);
+const KEY = USER ? 'archer_fan_chat_' + USER.name : null;
+let history = [], aloud = false;
+try { aloud = localStorage.getItem('archer_fan_aloud') === '1'; } catch (e) {}
+
+// Signed-in visitors get a way back to their own screen; others can sign in to save the chat.
+(() => {
+  const a = document.createElement('a'); a.className = 'acct';
+  if (USER) { a.href = '/'; a.textContent = `${USER.name || 'You'}: open your screen`; $('clear').hidden = false; }
+  else { a.href = '/register'; a.textContent = 'Sign in'; }
+  $('acct').appendChild(a);
+})();
+// Hidden owner entry: five quick taps on the Archer name open the PIN screen.
+(() => { let n = 0, t; $('brand').addEventListener('click', () => { n++; clearTimeout(t); t = setTimeout(() => { n = 0; }, 1500); if (n >= 5) { n = 0; location.href = '/login?next=/'; } }); })();
+
+// Build progress and drag runs. Read once: nothing here is live.
+fetch('/display_data').then(r => r.ok ? r.json() : null).then(d => {
+  if (!d) return;
+  const parts = d.build_parts || [], done = parts.filter(p => p.status === 'installed').length;
+  if (parts.length) {
+    const pct = Math.round(done / parts.length * 100);
+    $('build-fill').style.width = pct + '%'; $('build-pct').textContent = pct + '%';
+    const wait = parts.filter(p => p.status === 'pending').length;
+    $('build-detail').textContent = `${done} of ${parts.length} parts installed${wait ? `, ${wait} on the way` : ''}.`;
+  }
+  const runs = (d.drag_recent_runs || []).slice().reverse();
+  if (runs.length) $('runs').innerHTML = '';
+  runs.forEach(r => {
+    const row = document.createElement('div'); row.className = 'list-row';
+    const m = document.createElement('div'); m.className = 'main';
+    const b = document.createElement('b'); b.textContent = `${r.et ?? '-'} s quarter mile`;
+    const s = document.createElement('span'); s.textContent = `${r.mph ?? '-'} mph${r.date ? ', ' + r.date : ''}`;
+    m.append(b, s); row.append(m); $('runs').append(row);
+  });
+}).catch(() => {});
+
+function likes() { fetch('/fans/stats').then(r => r.json()).then(d => { if (d.reactions) $('likes').textContent = `${d.reactions} likes`; }).catch(() => {}); }
+likes();
+
+function add(role, text, save = true) {
+  const m = document.createElement('div'); m.className = 'msg ' + role;
+  const p = document.createElement('div'); p.textContent = text; m.append(p);
+  if (role === 'archer' && save) {
+    const like = document.createElement('button'); like.className = 'like'; like.textContent = 'Like'; like.setAttribute('aria-pressed', 'false');
+    like.onclick = () => {
+      if (like.getAttribute('aria-pressed') === 'true') return;
+      like.setAttribute('aria-pressed', 'true'); like.textContent = 'Liked';
+      fetch('/fans/react', {method: 'POST'}).then(r => r.json()).then(d => { if (d.reactions) $('likes').textContent = `${d.reactions} likes`; }).catch(() => {});
+    };
+    m.append(like);
+  }
+  $('chat').append(m); $('chat').scrollTop = $('chat').scrollHeight;
+  if (save) { history.push({role, text}); if (KEY) try { localStorage.setItem(KEY, JSON.stringify(history.slice(-60))); } catch (e) {} }
+}
+if (KEY) { try { history = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { history = []; } history.forEach(h => add(h.role, h.text, false)); }
+if (!history.length) add('archer', "Hi, I'm Archer. Ask me about the truck or the build.", false);
+
+async function ask(q) {
+  q = q.trim(); if (!q) return;
+  add('you', q);
+  const wait = document.createElement('div'); wait.className = 'msg archer'; wait.textContent = 'Thinking…'; $('chat').append(wait);
+  let text;
+  try { const d = await (await fetch('/fans/ask', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({question: q})})).json(); text = d.response || "I'm not sure about that one."; }
+  catch (e) { text = "I can't reach my server right now. Try again in a moment."; }
+  wait.remove(); add('archer', text);
+  if (aloud && 'speechSynthesis' in window) { speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(text)); }
+}
+$('send').addEventListener('submit', e => { e.preventDefault(); ask($('q').value); $('q').value = ''; });
+document.querySelectorAll('[data-q]').forEach(b => b.onclick = () => ask(b.dataset.q));
+const setAloud = () => { $('aloud').textContent = 'Read answers aloud: ' + (aloud ? 'on' : 'off'); $('aloud').setAttribute('aria-pressed', aloud ? 'true' : 'false'); };
+setAloud();
+$('aloud').onclick = () => { aloud = !aloud; try { localStorage.setItem('archer_fan_aloud', aloud ? '1' : '0'); } catch (e) {} setAloud(); };
+$('clear').onclick = () => { history = []; if (KEY) try { localStorage.removeItem(KEY); } catch (e) {} $('chat').innerHTML = ''; add('archer', 'Chat cleared.', false); };
+</script>
+</body>
+</html>

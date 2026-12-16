@@ -1,0 +1,144 @@
+/* Archer shared look (Dec 2026).
+   One file so every audience page (Passenger, Family, Valet, Fan) looks like the
+   Owner page: true black, flat, numbers in the gauge face, colour only for a
+   state and always with words beside it. Fonts are stored on the Pi, so the
+   pages look the same with no signal. */
+@font-face { font-family: "Inter"; src: url("fonts/inter-latin-var.woff2") format("woff2"); font-weight: 400 600; font-display: swap; }
+@font-face { font-family: "Barlow Semi Condensed"; src: url("fonts/barlow-semi-condensed-500.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Barlow Semi Condensed"; src: url("fonts/barlow-semi-condensed-600.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+
+:root, [data-theme="dark"] {
+  --gauge-face: "Barlow Semi Condensed", "Inter", system-ui, sans-serif;
+  --ground: #000; --surface: #111; --raised: #2a2a2a; --track: #222; --band: #3a3a3a;
+  --text: #fff; --muted: #c8c8c8; --faint: #ababab; --nav-idle: #bbb;
+  --good: #4fd1a5; --cold: #8cbdff; --caution: #e5a93b; --alarm: #ff7276;
+  --caution-bg: #2b2414; --alarm-bg: #2c1a1d; --neutral-bg: #222;
+  --invert-bg: #fff; --invert-ink: #000;
+}
+[data-theme="day"] {
+  --ground: #fff; --surface: #f1f1f1; --raised: #e2e2e2; --track: #ddd; --band: #c4c4c4;
+  --text: #000; --muted: #2e2e2e; --faint: #474747; --nav-idle: #404040;
+  --good: #085a3e; --cold: #16468f; --caution: #664000; --alarm: #9a0f14;
+  --caution-bg: #fbecd0; --alarm-bg: #fbdcdd; --neutral-bg: #e6e6e6;
+  --invert-bg: #000; --invert-ink: #fff;
+}
+[data-theme="night"] {
+  --ground: #000; --surface: #0d0b09; --raised: #1f1b17; --track: #1a1714; --band: #2c2722;
+  --text: #d9cfc0; --muted: #a89e90; --faint: #8c8376; --nav-idle: #9a9083;
+  --good: #5fae8a; --cold: #6f9bd6; --caution: #d39a3a; --alarm: #e0655e;
+  --caution-bg: #241c0e; --alarm-bg: #2a1413; --neutral-bg: #1a1714;
+  --invert-bg: #d9cfc0; --invert-ink: #000;
+}
+[data-theme="red"] {
+  --ground: #000; --surface: #120302; --raised: #2a0806; --track: #1e0504; --band: #3a0c09;
+  --text: #ff4b3a; --muted: #c4382b; --faint: #a32e23; --nav-idle: #a32e23;
+  --good: #ff4b3a; --cold: #ff4b3a; --caution: #ff4b3a; --alarm: #ff4b3a;
+  --caution-bg: #2a0806; --alarm-bg: #4a0e0a; --neutral-bg: #1e0504;
+  --invert-bg: #ff4b3a; --invert-ink: #000;
+}
+:root { --radius: 20px; --radius-inner: 12px; --gap: 14px; --pad: 22px; }
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { min-height: 100%; }
+body {
+  background: var(--ground); color: var(--text);
+  font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 16px; line-height: 1.45; font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent;
+}
+button, input, textarea, select { font: inherit; color: inherit; }
+button { background: none; border: 0; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; border-radius: 6px; }
+[hidden] { display: none !important; }
+.num, .figure .v, .big-num { font-family: var(--gauge-face); font-variant-numeric: tabular-nums; }
+
+/* Page frame: a top bar, then one column that fits a phone and the head unit. */
+.wrap { max-width: 1040px; margin: 0 auto; padding: 0 var(--pad) calc(var(--pad) + env(safe-area-inset-bottom)); }
+.topbar { display: flex; align-items: center; gap: 14px; min-height: 64px; }
+.topbar .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 18px; }
+.topbar .brand svg { width: 22px; height: 22px; flex: none; }
+.topbar .who { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.topbar .spacer { flex: 1; }
+.topbar .clock { font-family: var(--gauge-face); font-weight: 500; font-size: 18px; white-space: nowrap; }
+
+.page-title { font-size: 28px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; }
+.page-sub { color: var(--muted); margin-top: 6px; }
+.section { margin-top: 18px; }
+.panel { background: var(--surface); border-radius: var(--radius); padding: var(--pad); }
+.panel h2 { font-size: 18px; font-weight: 600; margin-bottom: 12px; }
+.panel h2 .aside { font-weight: 400; color: var(--muted); font-size: 15px; margin-left: 8px; }
+.grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); }
+.grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); }
+.figures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gap); }
+.figure { background: var(--surface); border-radius: var(--radius); padding: 18px var(--pad); min-width: 0; }
+.figure .k { color: var(--muted); }
+.figure .v { font-size: 44px; font-weight: 600; line-height: 1.1; margin-top: 4px; }
+.figure .v small { font-family: "Inter", system-ui, sans-serif; font-size: 16px; color: var(--muted); font-weight: 500; margin-left: 4px; }
+.figure .s { font-size: 14px; font-weight: 500; margin-top: 2px; color: var(--faint); }
+
+.list-row { display: flex; gap: 14px; align-items: baseline; padding: 12px 0; border-top: 1px solid var(--raised); }
+.list-row:first-child { border-top: 0; }
+.list-row .main { flex: 1; min-width: 0; }
+.list-row .main span { display: block; color: var(--muted); font-size: 14px; }
+.list-row .val { font-family: var(--gauge-face); font-weight: 600; font-size: 20px; white-space: nowrap; }
+
+/* One sentence that says how the truck is, in its state colour. */
+.status { border-radius: var(--radius); padding: 18px var(--pad); background: var(--surface); }
+.status .line { font-size: 24px; font-weight: 600; line-height: 1.2; letter-spacing: -0.01em; }
+.status .more { color: var(--muted); margin-top: 4px; }
+.status.caution { background: var(--caution-bg); } .status.caution .line { color: var(--caution); }
+.status.alarm { background: var(--alarm-bg); } .status.alarm .line { color: var(--alarm); }
+
+/* Offline: a steady strip, values stay frozen and grey. Never blinks. */
+.offline-strip { display: none; margin-bottom: var(--gap); padding: 14px 18px; border-radius: var(--radius-inner); background: var(--neutral-bg); font-weight: 500; }
+body.offline .offline-strip { display: block; }
+body.offline .live { color: var(--faint) !important; }
+
+.pill { display: inline-flex; align-items: center; height: 28px; padding: 0 12px; border-radius: 999px; font-size: 14px; font-weight: 500; white-space: nowrap; background: var(--neutral-bg); }
+.pill.caution { background: var(--caution-bg); color: var(--caution); }
+.pill.alarm { background: var(--alarm-bg); color: var(--alarm); }
+.pill.good { color: var(--good); }
+
+.st-good { color: var(--good); } .st-cold { color: var(--cold); }
+.st-caution { color: var(--caution); } .st-alarm { color: var(--alarm); }
+.st-off { color: var(--faint); }
+
+/* Buttons: 48px to touch, pills, flat. */
+.btn { min-height: 48px; padding: 0 22px; border-radius: 999px; background: var(--raised); font-weight: 500; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.btn.primary { background: var(--invert-bg); color: var(--invert-ink); font-weight: 600; }
+.btn.quiet { background: var(--surface); }
+.btn[disabled], .btn[aria-disabled="true"] { color: var(--faint); cursor: default; }
+.btn-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.btn-grid .btn { height: 64px; border-radius: var(--radius-inner); justify-content: flex-start; padding: 0 18px; text-align: left; }
+.btn-grid .btn span { color: var(--muted); font-weight: 400; font-size: 14px; display: block; }
+.segmented { display: flex; gap: 6px; background: var(--surface); border-radius: 999px; padding: 4px; width: max-content; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.segmented::-webkit-scrollbar { display: none; }
+.segmented button { height: 48px; padding: 0 20px; border-radius: 999px; color: var(--nav-idle); font-weight: 500; white-space: nowrap; flex: none; }
+.segmented button[aria-pressed="true"] { background: var(--raised); color: var(--text); font-weight: 600; }
+
+.field { width: 100%; min-height: 48px; padding: 12px 16px; border-radius: var(--radius-inner); background: var(--ground); border: 1px solid var(--raised); color: var(--text); }
+.field::placeholder { color: var(--faint); }
+textarea.field { resize: vertical; min-height: 96px; }
+
+/* Range bar: where a reading sits against its normal band. */
+.band { position: relative; height: 10px; border-radius: 5px; background: var(--track); margin-top: 10px; }
+.band .normal { position: absolute; top: 0; bottom: 0; background: var(--band); border-radius: 5px; }
+.band .mark { position: absolute; top: -5px; width: 6px; height: 20px; margin-left: -3px; border-radius: 3px; background: var(--text); }
+
+.note { color: var(--faint); font-size: 14px; margin-top: 10px; }
+.toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--invert-bg); color: var(--invert-ink); padding: 12px 20px; border-radius: 999px; font-weight: 500; max-width: calc(100% - 32px); z-index: 50; }
+
+/* Moving (over 10 mph): fewer words, bigger numbers, nothing to type. */
+body.moving .hide-moving { display: none !important; }
+body.moving .figure .v { font-size: 56px; }
+
+@media (max-width: 720px) {
+  :root { --pad: 16px; }
+  .page-title { font-size: 24px; }
+  .grid-2, .grid-3 { grid-template-columns: minmax(0, 1fr); }
+  .figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .figure .v { font-size: 34px; }
+  body.moving .figure .v { font-size: 42px; }
+  .topbar .who { display: none; }
+}
+@media (prefers-reduced-motion: no-preference) { .btn { transition: background .15s; } }

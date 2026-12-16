@@ -1,0 +1,2330 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<script src="shim.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Archer</title>
+<link rel="preload" href="../static/fonts/inter-latin-var.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+/* Archer v2. A fresh design, built from scratch (Dec 2026).
+   Style: true black, flat. Surfaces are separated by lightness only (no shadows,
+   no glow). Numbers are white; colour is only ever a state: normal, cold,
+   caution, alarm, and the words always say the state too. The typefaces are
+   stored on the Pi so they show with no signal.
+   Truck look: numbers are set in a condensed gauge face (Barlow Semi Condensed),
+   and every reading sits on a scale with tick marks and end numbers, like the
+   gauges in the GMT800 cluster. Fuel reads E to F. */
+@font-face {
+  font-family: "Inter";
+  src: url("../static/fonts/inter-latin-var.woff2") format("woff2");
+  font-weight: 400 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face { font-family: "Barlow Semi Condensed"; src: url("../static/fonts/barlow-semi-condensed-500.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Barlow Semi Condensed"; src: url("../static/fonts/barlow-semi-condensed-600.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Barlow Semi Condensed"; src: url("../static/fonts/barlow-semi-condensed-700.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+
+:root, [data-theme="dark"] {
+  --gauge-face: "Barlow Semi Condensed", "Inter", system-ui, sans-serif;
+  --ground: #000000;
+  --surface: #111111;
+  --raised: #2a2a2a;
+  --track: #222222;
+  --band: #3a3a3a;
+  --text: #ffffff;
+  --muted: #c8c8c8;
+  --faint: #ababab;
+  --nav-idle: #bbbbbb;
+  --good: #4fd1a5;
+  --cold: #8cbdff;
+  --caution: #e5a93b;
+  --alarm: #ff7276;
+  --caution-bg: #2b2414;
+  --alarm-bg: #2c1a1d;
+  --neutral-bg: #222222;
+  --invert-bg: #ffffff;
+  --invert-ink: #000000;
+}
+[data-theme="day"] {
+  --ground: #ffffff;
+  --surface: #f1f1f1;
+  --raised: #e2e2e2;
+  --track: #dddddd;
+  --band: #c4c4c4;
+  --text: #000000;
+  --muted: #2e2e2e;
+  --faint: #474747;
+  --nav-idle: #404040;
+  --good: #085a3e;
+  --cold: #16468f;
+  --caution: #664000;
+  --alarm: #9a0f14;
+  --caution-bg: #fbecd0;
+  --alarm-bg: #fbdcdd;
+  --neutral-bg: #e6e6e6;
+  --invert-bg: #000000;
+  --invert-ink: #ffffff;
+}
+/* Night: dimmer and warmer than dark, colours kept so state still reads at a glance. */
+[data-theme="night"] {
+  --ground: #000000;
+  --surface: #0d0b09;
+  --raised: #1f1b17;
+  --track: #1a1714;
+  --band: #2c2722;
+  --text: #d9cfc0;
+  --muted: #a89e90;
+  --faint: #8c8376;
+  --nav-idle: #9a9083;
+  --good: #5fae8a;
+  --cold: #6f9bd6;
+  --caution: #d39a3a;
+  --alarm: #e0655e;
+  --caution-bg: #241c0e;
+  --alarm-bg: #2a1413;
+  --neutral-bg: #1a1714;
+  --invert-bg: #d9cfc0;
+  --invert-ink: #000000;
+}
+/* Red keeps night vision: everything is red, so state is carried by words and weight. */
+[data-theme="red"] {
+  --ground: #000000;
+  --surface: #120302;
+  --raised: #2a0806;
+  --track: #1e0504;
+  --band: #3a0c09;
+  --text: #ff4b3a;
+  --muted: #c4382b;
+  --faint: #a32e23;
+  --nav-idle: #a32e23;
+  --good: #ff4b3a;
+  --cold: #ff4b3a;
+  --caution: #ff4b3a;
+  --alarm: #ff4b3a;
+  --caution-bg: #2a0806;
+  --alarm-bg: #4a0e0a;
+  --neutral-bg: #1e0504;
+  --invert-bg: #ff4b3a;
+  --invert-ink: #000000;
+}
+
+:root {
+  --radius: 20px;
+  --radius-inner: 12px;
+  --gap: 14px;
+  --pad: 22px;
+  --rail: 132px;
+  --top: 56px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+body {
+  background: var(--ground);
+  color: var(--text);
+  font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 16px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overflow: hidden;
+  user-select: none;
+}
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; border-radius: 6px; }
+[hidden] { display: none !important; }
+
+/* ── Shell: rail + top bar on the head unit, top bar + bottom bar on a phone ── */
+.shell {
+  height: 100vh;
+  height: 100dvh;
+  display: grid;
+  grid-template-columns: var(--rail) minmax(0, 1fr);
+  grid-template-rows: var(--top) 1fr;
+  grid-template-areas: "brand top" "nav main";
+}
+.brand {
+  grid-area: brand;
+  display: flex; align-items: center; gap: 10px;
+  padding-left: var(--pad);
+  font-weight: 600; font-size: 18px; letter-spacing: -0.01em;
+}
+.brand svg { width: 22px; height: 22px; flex: none; }
+.topbar {
+  grid-area: top;
+  display: flex; align-items: center; gap: 18px;
+  padding: 0 var(--pad);
+  min-width: 0;
+}
+.topbar .vehicle { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.topbar .link { color: var(--muted); white-space: nowrap; }
+.topbar .spec { color: var(--faint); white-space: nowrap; font-family: var(--gauge-face); font-weight: 500; font-size: 17px; }
+/* Gauge face: numbers only. Words stay in Inter. */
+.speed .num, .gear-letter, .gear-strip span, .tach-head .val, .tach-scale, .vital-value,
+.figure .v, .turn-dist, .topbar .clock, .scale-words .end {
+  font-family: var(--gauge-face); font-variant-numeric: tabular-nums;
+}
+.topbar .spacer { flex: 1; }
+.topbar .clock { font-weight: 500; font-size: 18px; white-space: nowrap; }
+.topbar .settings-btn {
+  height: 48px; padding: 0 18px; border-radius: 999px;
+  background: var(--surface); color: var(--text); font-weight: 500;
+}
+.topbar .settings-btn[aria-disabled="true"] { color: var(--faint); }
+
+.pill {
+  display: inline-flex; align-items: center; height: 28px; padding: 0 12px;
+  border-radius: 999px; font-size: 14px; font-weight: 500; white-space: nowrap;
+  background: var(--neutral-bg); color: var(--text);
+}
+.pill.caution { background: var(--caution-bg); color: var(--caution); }
+.pill.alarm { background: var(--alarm-bg); color: var(--alarm); }
+
+.nav {
+  grid-area: nav;
+  display: flex; flex-direction: column; gap: 4px;
+  padding: 8px 0 var(--pad) var(--pad);
+}
+.nav button {
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: center;
+  min-height: 64px; padding: 0 4px; text-align: left;
+  font-size: 20px; font-weight: 500; color: var(--nav-idle);
+}
+.nav button[aria-current="page"] { color: var(--text); font-weight: 600; }
+.nav button .why { font-size: 13px; font-weight: 400; color: var(--faint); }
+.nav button.locked { color: var(--faint); }
+
+main {
+  grid-area: main;
+  position: relative;
+  min-height: 0; min-width: 0;
+  padding: 0 var(--pad) var(--pad) 0;
+  display: flex; flex-direction: column;
+}
+.screen { flex: 1; min-height: 0; min-width: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; }
+.screen::-webkit-scrollbar { display: none; }
+
+/* Offline strip: steady, never blinks. */
+.offline-strip {
+  display: none;
+  margin-bottom: var(--gap);
+  padding: 14px 18px; border-radius: var(--radius-inner);
+  background: var(--neutral-bg); color: var(--text); font-weight: 500;
+}
+body.offline .offline-strip { display: block; }
+body.offline .live-value { color: var(--faint) !important; }
+body.offline .marker { background: var(--faint) !important; }
+
+/* Warning: one steady block in the reading's own colour, words first. */
+.alert {
+  border-radius: var(--radius-inner);
+  padding: 16px 18px;
+  margin-bottom: var(--gap);
+  font-size: 20px; font-weight: 600; line-height: 1.3;
+}
+.alert.caution { background: var(--caution-bg); color: var(--caution); }
+.alert.alarm { background: var(--alarm-bg); color: var(--alarm); }
+.alert .alert-more { display: block; font-size: 16px; font-weight: 500; color: var(--text); margin-top: 4px; }
+
+/* ── Drive ── */
+.drive {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(340px, 0.82fr);
+  gap: var(--gap);
+  min-height: 100%;
+  align-content: start;
+}
+.drive-left { display: flex; flex-direction: column; min-width: 0; padding-top: 6px; }
+.status-line { font-size: 28px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; }
+.status-line.caution { color: var(--caution); }
+.status-line.alarm { color: var(--alarm); }
+.status-sub { color: var(--muted); margin-top: 6px; min-height: 23px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.speed-row { display: flex; align-items: flex-end; gap: 28px; margin-top: 18px; }
+.speed { display: flex; align-items: baseline; gap: 10px; }
+.speed .num { font-size: 168px; font-weight: 600; line-height: 0.82; letter-spacing: -0.02em; }
+.speed .unit { font-size: 22px; color: var(--muted); font-weight: 500; }
+.gearbox { display: flex; flex-direction: column; gap: 10px; padding-bottom: 6px; }
+.gear-letter { font-size: 64px; font-weight: 600; line-height: 0.9; }
+.gear-strip { display: flex; gap: 4px; }
+.gear-strip span {
+  width: 30px; height: 30px; border-radius: 8px;
+  display: grid; place-items: center;
+  font-size: 15px; font-weight: 600; color: var(--faint);
+}
+.gear-strip span.on { background: var(--raised); color: var(--text); }
+
+.tach { margin-top: 26px; }
+.tach-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+.tach-head .label { color: var(--muted); }
+.tach-head .val { font-size: 32px; font-weight: 600; }
+.tach-head .val small { font-size: 15px; color: var(--muted); font-weight: 500; margin-left: 4px; }
+.tach-track { position: relative; height: 18px; border-radius: 6px; background: var(--track); overflow: hidden; }
+.tach-zone { position: absolute; top: 0; bottom: 0; }
+.tach-zone.caution { background: var(--caution); opacity: 0.28; }
+.tach-zone.red { background: var(--alarm); opacity: 0.45; }
+.tach-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--text); border-radius: 6px 0 0 6px; }
+.tach-ticks { position: relative; height: 8px; margin-top: 3px; }
+.tach-ticks span { position: absolute; top: 0; width: 2px; height: 5px; margin-left: -1px; background: var(--faint); }
+.tach-ticks span.major { height: 8px; background: var(--muted); }
+.tach-scale { position: relative; height: 18px; margin-top: 3px; font-size: 16px; font-weight: 500; color: var(--muted); }
+.tach-scale span { position: absolute; transform: translateX(-50%); }
+.tach-scale span:first-child { transform: none; }
+/* Round tach, a choice in Settings. Half a circle, so it costs little more height than the bar. */
+.tach-dial { display: none; }
+body.dial-tach .tach-track, body.dial-tach .tach-ticks, body.dial-tach .tach-scale, body.dial-tach .tach-head { display: none; }
+body.dial-tach .tach-dial { display: block; position: relative; width: 100%; max-width: 300px; }
+.tach-dial svg { display: block; width: 100%; height: auto; overflow: visible; color: var(--text); }
+.tach-dial .d-track { fill: none; stroke: var(--track); stroke-width: 16; }
+.tach-dial .d-caution { fill: none; stroke: var(--caution); stroke-width: 16; opacity: 0.35; }
+.tach-dial .d-red { fill: none; stroke: var(--alarm); stroke-width: 16; opacity: 0.5; }
+.tach-dial .d-tick { stroke: var(--faint); stroke-width: 2; }
+.tach-dial .d-tick.major { stroke: var(--muted); stroke-width: 3; }
+.tach-dial .d-num { fill: var(--muted); font-family: var(--gauge-face); font-size: 17px; font-weight: 500; text-anchor: middle; dominant-baseline: middle; }
+.tach-dial .d-fill { fill: none; stroke: var(--text); stroke-width: 16; }
+.tach-dial .d-needle { stroke: var(--text); stroke-width: 5; stroke-linecap: round; }
+.tach-dial .d-read { fill: currentColor; font-family: var(--gauge-face); font-size: 40px; font-weight: 600; text-anchor: middle; }
+.tach-dial tspan { fill: currentColor; }
+.tach-dial .d-unit { fill: var(--muted); font-size: 15px; font-weight: 500; text-anchor: middle; }
+
+.np-line {
+  margin-top: auto; padding-top: 18px;
+  display: flex; gap: 10px; align-items: baseline; min-width: 0;
+  color: var(--muted);
+}
+.np-line b { color: var(--text); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* The vitals: every reading against its own normal range. */
+.vitals { background: var(--surface); border-radius: var(--radius); padding: 6px var(--pad); align-self: start; }
+.vital { padding: 14px 0; }
+.vital + .vital { border-top: 1px solid var(--raised); }
+.vital-head { display: flex; align-items: baseline; gap: 10px; }
+.vital-name { color: var(--muted); flex: 1; white-space: nowrap; }
+.vital-state { font-size: 14px; font-weight: 500; white-space: nowrap; }
+.vital-value { font-size: 38px; font-weight: 600; line-height: 1.05; }
+.vital-value small { font-size: 16px; font-weight: 500; color: var(--muted); margin-left: 3px; letter-spacing: 0; }
+.vital-row { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 16px; align-items: center; margin-top: 4px; }
+.band-track { position: relative; height: 10px; border-radius: 5px; background: var(--track); }
+.band-normal { position: absolute; top: 0; bottom: 0; background: var(--band); border-radius: 5px; }
+.marker { position: absolute; top: -5px; width: 6px; height: 20px; margin-left: -3px; border-radius: 3px; background: var(--text); }
+.ticks { position: relative; height: 7px; margin-top: 2px; }
+.ticks span { position: absolute; top: 0; width: 2px; height: 4px; margin-left: -1px; background: var(--faint); }
+.ticks span.end { height: 7px; background: var(--muted); }
+.scale-words { display: flex; align-items: baseline; gap: 8px; margin-top: 2px; font-size: 13px; color: var(--faint); }
+.scale-words .end { font-size: 15px; font-weight: 500; color: var(--muted); }
+.band-words { flex: 1; text-align: center; }
+
+.st-good { color: var(--good); } .mk-good { background: var(--good); }
+.st-cold { color: var(--cold); } .mk-cold { background: var(--cold); }
+.st-caution { color: var(--caution); } .mk-caution { background: var(--caution); }
+.st-alarm { color: var(--alarm); } .mk-alarm { background: var(--alarm); }
+.st-off, .st-doubt { color: var(--faint); } .mk-off, .mk-doubt { background: var(--faint); }
+
+/* Moving: fewer words, bigger numbers. */
+body.moving .status-sub, body.moving .scale-words, body.moving .np-line { display: none; }
+body.moving .vital { padding: 11px 0; }
+body.moving .speed .num { font-size: 192px; }
+body.moving .vital-value { font-size: 46px; }
+body.moving .vital-name { font-size: 18px; }
+
+/* ── Shared parked screens ── */
+.page { max-width: 1040px; padding-top: 6px; }
+.page-title { font-size: 28px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; }
+.page-sub { color: var(--muted); margin-top: 6px; }
+.panel { background: var(--surface); border-radius: var(--radius); padding: var(--pad); }
+.panel h2 { font-size: 18px; font-weight: 600; margin-bottom: 12px; }
+.panel h2 .aside { font-weight: 400; color: var(--muted); font-size: 15px; margin-left: 8px; }
+.grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); margin-top: 18px; }
+.full { grid-column: 1 / -1; }
+
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-weight: 500; color: var(--faint); font-size: 14px; padding: 0 0 8px; }
+td { padding: 11px 0; border-top: 1px solid var(--raised); vertical-align: baseline; }
+th.num, td.num { text-align: right; }
+td.num { font-weight: 500; }
+td .note { display: block; font-size: 13px; }
+
+.figures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gap); margin-top: 18px; }
+.figure { background: var(--surface); border-radius: var(--radius); padding: var(--pad); }
+.figure .k { color: var(--muted); }
+.figure .v { font-size: 44px; font-weight: 600; line-height: 1.1; margin-top: 6px; }
+.figure .v small { font-size: 16px; color: var(--muted); font-weight: 500; letter-spacing: 0; margin-left: 4px; }
+.figure .s { color: var(--faint); font-size: 14px; margin-top: 4px; }
+
+.list-row { display: flex; gap: 14px; align-items: baseline; padding: 12px 0; border-top: 1px solid var(--raised); }
+.list-row:first-child { border-top: 0; }
+.list-row .main { flex: 1; min-width: 0; }
+.list-row .main b { font-weight: 600; }
+.list-row .main span { display: block; color: var(--muted); font-size: 14px; }
+.empty { color: var(--muted); padding: 6px 0; }
+
+.fuel-bar { position: relative; height: 14px; border-radius: 7px; background: var(--track); margin: 14px 0 8px; overflow: hidden; }
+.fuel-bar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--text); border-radius: 7px; }
+.fuel-bar.low i { background: var(--caution); }
+
+/* ── Music ── */
+.music { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 28px; align-items: center; padding-top: 6px; max-width: 1000px; }
+.cover { width: 260px; height: 260px; border-radius: var(--radius); background: var(--surface); overflow: hidden; display: grid; place-items: center; color: var(--faint); }
+.cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.track-title { font-size: 34px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; }
+.track-artist { font-size: 20px; color: var(--muted); margin-top: 4px; }
+.progress { margin-top: 2px; }
+/* 8px bar, 48px to touch: the clear top and bottom borders are part of what can be tapped. */
+.progress-track { height: 48px; border: solid transparent; border-width: 20px 0; border-radius: 4px / 24px; background: var(--track); background-clip: padding-box; overflow: hidden; cursor: pointer; }
+.progress-track i { display: block; height: 100%; width: 0; background: var(--text); }
+.progress-times { display: flex; justify-content: space-between; color: var(--faint); font-size: 14px; margin-top: 6px; }
+.controls { display: flex; align-items: center; gap: 16px; margin-top: 22px; }
+.ctl { height: 64px; min-width: 64px; padding: 0 22px; border-radius: 999px; background: var(--surface); font-size: 18px; font-weight: 500; }
+.ctl.primary { background: var(--invert-bg); color: var(--invert-ink); min-width: 120px; font-weight: 600; }
+.ctl:active { transform: scale(0.97); }
+.volume { display: flex; align-items: center; gap: 14px; margin-top: 22px; color: var(--muted); }
+.volume input { flex: 1; max-width: 340px; accent-color: var(--text); height: 48px; }
+
+/* ── Settings sheet ── */
+.sheet-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.6); display: grid; place-items: center; z-index: 20; padding: 16px; }
+.sheet { width: min(560px, 100%); max-height: 100%; overflow-y: auto; background: var(--surface); border-radius: var(--radius); padding: var(--pad); }
+.sheet h2 { font-size: 22px; font-weight: 600; margin-bottom: 16px; }
+.setting { padding: 14px 0; border-top: 1px solid var(--raised); }
+.setting:first-of-type { border-top: 0; }
+.setting .label { font-weight: 500; }
+.setting .desc { color: var(--muted); font-size: 14px; }
+.segmented { display: flex; gap: 6px; margin-top: 10px; background: var(--ground); border-radius: 999px; padding: 4px; width: max-content; max-width: 100%; }
+.segmented button { height: 48px; padding: 0 20px; border-radius: 999px; color: var(--nav-idle); font-weight: 500; }
+.segmented button[aria-pressed="true"] { background: var(--raised); color: var(--text); }
+.sheet-actions { display: flex; gap: 10px; justify-content: space-between; margin-top: 18px; }
+.btn { height: 48px; padding: 0 22px; border-radius: 999px; background: var(--raised); font-weight: 500; }
+.btn.primary { background: var(--invert-bg); color: var(--invert-ink); font-weight: 600; }
+.btn.danger { color: var(--alarm); }
+
+.toast {
+  position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%);
+  background: var(--raised); color: var(--text); padding: 14px 20px; border-radius: 999px;
+  font-weight: 500; z-index: 30;
+}
+
+
+/* Trip history: one line chart at a time, the normal range shaded behind it. */
+.hist-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+.hist-head h2 { margin: 0; flex: 1; }
+.hist-svg { display: block; width: 100%; height: 220px; }
+.hist-svg .h-band { fill: var(--band); opacity: 0.55; }
+.hist-svg .h-grid { stroke: var(--raised); stroke-width: 1; }
+.hist-svg .h-line { fill: none; stroke: var(--text); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.hist-svg .h-axis { fill: var(--faint); font-family: var(--gauge-face); font-size: 14px; }
+.hist-sum { display: flex; gap: 22px; flex-wrap: wrap; margin-top: 8px; color: var(--muted); }
+.hist-sum b { font-family: var(--gauge-face); font-size: 20px; color: var(--text); font-weight: 600; margin-left: 4px; }
+
+/* ── Phone / narrow portrait ── */
+@media (max-width: 899px), (orientation: portrait) {
+  :root { --pad: 16px; --top: 52px; }
+  .shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: var(--top) 1fr 68px; grid-template-areas: "top" "main" "nav"; }
+  .brand { display: none; }
+  .topbar { gap: 12px; }
+  .topbar .link, .topbar .spec { display: none; }
+  .nav { flex-direction: row; padding: 0 8px env(safe-area-inset-bottom); gap: 0; background: var(--ground); }
+  .nav button { flex: 1; align-items: center; text-align: center; font-size: 16px; min-height: 68px; }
+  .nav button .why { font-size: 12px; }
+  main { padding: 0 var(--pad); }
+  .drive { grid-template-columns: minmax(0, 1fr); }
+  .speed .num { font-size: 120px; }
+  body.moving .speed .num { font-size: 136px; }
+  .gear-letter { font-size: 44px; }
+  .status-line, .page-title { font-size: 24px; }
+  .vital-row { grid-template-columns: 96px minmax(0, 1fr); }
+  .vital-value { font-size: 30px; }
+  body.moving .vital-value { font-size: 36px; }
+  .grid-2 { grid-template-columns: minmax(0, 1fr); }
+  .figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .figure .v { font-size: 32px; }
+  .music { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .cover { width: 100%; height: auto; aspect-ratio: 1; max-width: 320px; }
+  .np-line { margin-top: 14px; }
+}
+@media (prefers-reduced-motion: reduce) { .ctl:active { transform: none; } }
+
+/* ── Added screens: map, cameras, build, launch, show, voice ── */
+/* Truck groups six parked screens behind one tab: a row of pills picks which. */
+.subnav { display: flex; gap: 6px; flex: none; background: var(--surface); border-radius: 999px; padding: 4px; width: max-content; max-width: 100%; overflow-x: auto; scrollbar-width: none; margin: 6px 0 14px; }
+.subnav::-webkit-scrollbar { display: none; }
+.subnav button { height: 48px; padding: 0 20px; border-radius: 999px; color: var(--nav-idle); font-weight: 500; white-space: nowrap; flex: none; }
+.subnav button[aria-pressed="true"] { background: var(--raised); color: var(--text); font-weight: 600; }
+.topbar .voice-btn { height: 48px; padding: 0 18px; border-radius: 999px; background: var(--invert-bg); color: var(--invert-ink); font-weight: 600; }
+
+/* Passenger request: one card at the bottom of any screen, answered in one tap. */
+.request {
+  position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 25;
+  width: min(680px, calc(100% - 32px)); background: var(--raised); border-radius: var(--radius);
+  padding: 16px 18px; display: flex; gap: 16px; align-items: center;
+}
+.request-text { flex: 1; min-width: 0; }
+.request-from { color: var(--muted); font-size: 15px; display: flex; gap: 10px; }
+.request-msg { font-size: 22px; font-weight: 600; line-height: 1.2; margin-top: 2px; overflow-wrap: anywhere; }
+.request-btns { display: flex; gap: 8px; flex: none; }
+.request .btn { height: 52px; }
+.request .btn.quiet { background: transparent; color: var(--muted); padding: 0 12px; }
+
+/* System: sign-in code, invites, devices, requests and the log. */
+.code { font-family: var(--gauge-face); font-variant-numeric: tabular-nums; font-size: 56px; font-weight: 600; letter-spacing: 0.08em; line-height: 1.1; }
+.code.off { color: var(--faint); }
+.sys-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+.sys-row select { height: 48px; padding: 0 16px; border-radius: 999px; border: 0; background: var(--ground); color: var(--text); font: inherit; }
+.tag { font-size: 14px; font-weight: 500; white-space: nowrap; }
+.log { margin-top: 12px; max-height: 320px; overflow-y: auto; background: var(--ground); border-radius: var(--radius-inner); padding: 8px 14px; font-size: 14px; }
+.log-row { display: flex; gap: 12px; padding: 6px 0; border-top: 1px solid var(--surface); }
+.log-row:first-child { border-top: 0; }
+.log-row time { color: var(--faint); font-variant-numeric: tabular-nums; flex: none; min-width: 68px; }
+.log-row .lvl { flex: none; min-width: 64px; font-weight: 500; }
+.log-row .msg { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+
+/* Next turn on Drive: the one map thing you need while moving. */
+.turn { margin-top: 14px; padding: 14px 18px; border-radius: var(--radius-inner); background: var(--surface); display: flex; gap: 16px; align-items: center; }
+.turn-text { flex: 1; min-width: 0; }
+.turn-dist { font-size: 34px; font-weight: 600; line-height: 1.1; }
+.turn-what { font-size: 18px; font-weight: 500; margin-top: 2px; }
+.turn-where { color: var(--muted); font-size: 14px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.turn .btn { height: 48px; flex: none; }
+body.moving .turn-dist { font-size: 40px; }
+body.moving .turn-where { display: none; }
+
+/* Map */
+.map-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--gap); height: 100%; }
+.map-canvas { position: relative; border-radius: var(--radius); background: var(--surface); overflow: hidden; min-height: 300px; }
+.map-note { position: absolute; inset: 0; display: grid; place-items: center; padding: var(--pad); text-align: center; color: var(--muted); z-index: 500; }
+.map-note.corner { inset: auto 12px 12px 12px; place-items: start; background: var(--ground); border-radius: var(--radius-inner); padding: 12px 14px; text-align: left; }
+.map-side { display: flex; flex-direction: column; gap: var(--gap); min-height: 0; overflow-y: auto; scrollbar-width: none; }
+.field { display: flex; gap: 8px; margin-top: 10px; }
+.field input, .form input, .form select {
+  flex: 1; min-width: 0; height: 48px; padding: 0 16px; border-radius: 999px; border: 0;
+  background: var(--ground); color: var(--text); font: inherit; user-select: text;
+}
+.field input::placeholder, .form input::placeholder { color: var(--faint); }
+.map-gps { color: var(--muted); font-size: 14px; margin-top: 10px; }
+.map-gps.stale { color: var(--caution); }
+.leaflet-container { background: var(--surface) !important; font: inherit !important; }
+
+/* Cameras */
+.cams { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); margin-top: 18px; }
+.cam { background: var(--surface); border-radius: var(--radius); overflow: hidden; }
+.cam.wide { grid-column: 1 / -1; }
+.cam-view { position: relative; aspect-ratio: 16 / 9; background: var(--ground); display: grid; place-items: center; color: var(--muted); }
+.cam.wide .cam-view { aspect-ratio: auto; height: 250px; }
+.cam-view img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cam-view:fullscreen { aspect-ratio: auto; height: 100%; }
+.cam-view:fullscreen img { object-fit: contain; }
+.cam-bar { display: flex; align-items: center; gap: 10px; padding: 12px 14px; flex-wrap: wrap; }
+.cam-bar .name { font-weight: 600; margin-right: auto; }
+.cam-bar .btn { height: 48px; padding: 0 16px; }
+.cam-note { padding: 0 14px 12px; color: var(--muted); font-size: 14px; }
+
+/* Build */
+.build-list { margin-top: 6px; }
+.build-group { color: var(--faint); font-size: 14px; font-weight: 500; padding: 14px 0 2px; }
+.part { display: flex; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--raised); }
+.part .main { flex: 1; min-width: 0; }
+.part .main b { font-weight: 600; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.part .main span { color: var(--muted); font-size: 14px; }
+.part .btn { height: 48px; padding: 0 14px; flex: none; }
+.form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
+.form .wide { grid-column: 1 / -1; }
+.form label { display: flex; flex-direction: column; gap: 6px; color: var(--muted); font-size: 14px; }
+.form input, .form select { flex: none; width: 100%; border-radius: 14px; }
+.form .actions { grid-column: 1 / -1; display: flex; gap: 10px; align-items: center; }
+.form-msg { color: var(--muted); font-size: 14px; }
+
+/* Launch */
+.launch-row { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--gap); margin-top: 18px; }
+.launch-big { background: var(--surface); border-radius: var(--radius); padding: var(--pad); display: flex; flex-direction: column; gap: 14px; }
+.launch-stage { font-size: 34px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; }
+.launch-btn { height: 96px; border-radius: 999px; background: var(--invert-bg); color: var(--invert-ink); font-size: 26px; font-weight: 600; }
+.launch-btn:active { transform: scale(0.98); }
+.launch-btn[disabled] { background: var(--raised); color: var(--faint); cursor: default; }
+.splits td { padding: 9px 0; }
+
+/* Show mode */
+.show-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 18px; }
+.show-grid button { height: 72px; border-radius: var(--radius-inner); background: var(--surface); font-size: 19px; font-weight: 500; }
+.show-grid button[aria-pressed="true"] { background: var(--invert-bg); color: var(--invert-ink); font-weight: 600; }
+.show-msg { margin-top: 18px; font-size: 22px; font-weight: 500; min-height: 32px; }
+
+/* Voice */
+.voice { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); width: min(720px, calc(100% - 32px)); background: var(--surface); border-radius: var(--radius); padding: 18px var(--pad); z-index: 25; box-shadow: 0 0 0 1px var(--raised); }
+.voice-head { display: flex; align-items: center; gap: 12px; }
+.voice-head h2 { font-size: 20px; font-weight: 600; flex: 1; }
+.voice-reply { font-size: 20px; font-weight: 500; margin-top: 12px; min-height: 28px; }
+.voice-hint { color: var(--faint); font-size: 14px; margin-top: 6px; }
+.btn.listening { background: var(--invert-bg); color: var(--invert-ink); }
+
+@media (max-width: 899px), (orientation: portrait) {
+  /* 10px sides and a 4px gap fit the seven pills in two rows at 360px (row one measures 301px of 320px in Inter). */
+  .subnav button { height: 48px; padding: 0 10px; flex: 1 1 auto; }
+  .request { flex-direction: column; align-items: stretch; bottom: 84px; }
+  .request-btns .btn { flex: 1; }
+  .topbar .voice-btn, .topbar .settings-btn { padding: 0 14px; flex: none; }
+  /* Phone top bar: the phone shows the time and the truck's name is on Settings, so only the link, Voice and Settings stay. */
+  .topbar .vehicle, .topbar .clock { display: none; }
+  .topbar .pill { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  /* The seven Truck pills wrap to a second row instead of running off the side. */
+  .subnav { flex-wrap: wrap; gap: 4px; width: auto; border-radius: 26px; overflow: visible; }
+  .segmented { width: 100%; }
+  .segmented button { flex: 1 1 0; min-width: 0; padding: 0 8px; }
+  /* Readings: name and now on the first line, normal and highest under them. */
+  .readings, .readings thead, .readings tbody { display: block; }
+  .readings tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; padding: 11px 0; border-top: 1px solid var(--raised); }
+  .readings thead tr { border-top: 0; padding: 0 0 8px; }
+  .readings th:nth-child(n+3) { display: none; }
+  .readings th, .readings td { padding: 0; border-top: 0; }
+  .readings td.r-normal, .readings td.r-peak { font-size: 14px; font-weight: 400; color: var(--muted); margin-top: 4px; }
+  .readings td.r-normal { text-align: left; }
+  .readings td.r-normal::before { content: "Normal "; }
+  .readings td.r-own::before { content: none; }
+  .readings td.r-peak::before { content: "Highest "; }
+  .readings td.r-none { visibility: hidden; }
+  .readings tr.r-short td.r-normal, .readings tr.r-short td.r-peak { display: none; }
+  .map-wrap, .launch-row { grid-template-columns: minmax(0, 1fr); height: auto; }
+  .map-canvas { height: 52vh; }
+  .cams { grid-template-columns: minmax(0, 1fr); }
+  .cam.wide .cam-view { height: auto; aspect-ratio: 16 / 9; }
+  .show-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .form { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) { .launch-btn:active { transform: none; } }
+</style>
+</head>
+<body>
+<div class="shell">
+  <div class="brand" aria-label="Archer">
+    <svg viewBox="0 0 22 22" aria-hidden="true"><path d="M11 2 L20 20 L15.5 20 L11 11 L6.5 20 L2 20 Z" fill="currentColor"/></svg>
+    Archer
+  </div>
+
+  <header class="topbar">
+    <span class="vehicle" id="vehicle-name">Sierra 2500HD</span>
+    <span class="spec" id="vehicle-spec">6.0L V8 · 4L80E · 4x4</span>
+    <span class="pill" id="link-pill" role="status" aria-live="polite">Connecting</span>
+    <span class="link" id="link-detail"></span>
+    <span class="spacer"></span>
+    <span class="clock" id="clock">--:--</span>
+    <button class="voice-btn" id="voice-btn" type="button">Voice</button>
+    <button class="settings-btn" id="settings-btn" type="button">Settings</button>
+  </header>
+
+  <nav class="nav" aria-label="Screens">
+    <button type="button" data-screen="drive" aria-current="page">Drive</button>
+    <button type="button" data-screen="map">Map<span class="why" hidden>When stopped</span></button>
+    <button type="button" data-screen="music">Music</button>
+    <button type="button" data-screen="truck">Truck<span class="why" hidden>When stopped</span></button>
+  </nav>
+
+  <main>
+    <div class="subnav" id="subnav" role="group" aria-label="Truck" hidden>
+      <button type="button" data-sub="truck">Readings</button>
+      <button type="button" data-sub="trip">Trip</button>
+      <button type="button" data-sub="build">Build</button>
+      <button type="button" data-sub="cams">Cameras</button>
+      <button type="button" data-sub="launch">Launch</button>
+      <button type="button" data-sub="show">Show</button>
+      <button type="button" data-sub="system">System</button>
+    </div>
+    <!-- DRIVE -->
+    <section class="screen" id="screen-drive" aria-labelledby="status-line">
+      <div class="offline-strip" role="status"></div>
+      <div class="drive">
+        <div class="drive-left">
+          <div class="alert" id="alert" role="alert" hidden></div>
+          <h1 class="status-line" id="status-line">Waiting for the truck</h1>
+          <p class="status-sub" id="status-sub"></p>
+          <div class="turn" id="turn" hidden>
+            <div class="turn-text">
+              <div class="turn-dist live-value" id="turn-dist"></div>
+              <div class="turn-what" id="turn-what"></div>
+              <div class="turn-where" id="turn-where"></div>
+            </div>
+            <button class="btn" type="button" id="btn-end-trip">End</button>
+          </div>
+
+
+          <div class="speed-row">
+            <div class="speed"><span class="num live-value" id="speed">--</span><span class="unit">mph</span></div>
+            <div class="gearbox" aria-label="Gear">
+              <span class="gear-letter live-value" id="gear-letter">-</span>
+              <div class="gear-strip" id="gear-strip"><span>1</span><span>2</span><span>3</span><span>4</span></div>
+            </div>
+          </div>
+
+          <div class="tach">
+            <div class="tach-head"><span class="label">Engine speed</span><span class="val"><span class="live-value" id="rpm">--</span><small>rpm</small></span></div>
+            <div class="tach-track" aria-hidden="true">
+              <span class="tach-zone caution" id="tach-caution"></span>
+              <span class="tach-zone red" id="tach-red"></span>
+              <span class="tach-fill" id="tach-fill"></span>
+            </div>
+            <div class="tach-ticks" id="tach-ticks" aria-hidden="true"></div>
+            <div class="tach-scale" id="tach-scale" aria-hidden="true"></div>
+            <div class="tach-dial" id="tach-dial" role="img" aria-label="Engine speed">
+              <svg viewBox="0 0 300 162" aria-hidden="true">
+                <path class="d-track" d="M 30 150 A 120 120 0 0 1 270 150"></path>
+                <path class="d-caution" id="dial-caution"></path>
+                <path class="d-red" id="dial-red"></path>
+                <g id="dial-ticks"></g>
+                <path class="d-fill" id="dial-fill"></path>
+                <line class="d-needle" id="dial-needle" x1="30" y1="150" x2="30" y2="150"></line>
+                <text class="d-read" x="150" y="122"><tspan id="dial-rpm">--</tspan></text>
+                <text class="d-unit" x="150" y="150">rpm</text>
+              </svg>
+            </div>
+          </div>
+
+          <p class="np-line" id="np-line" hidden><span>Playing</span><b id="np-line-text"></b></p>
+        </div>
+
+        <div class="vitals" id="vitals" aria-label="Engine readings"></div>
+      </div>
+    </section>
+
+    <!-- TRUCK -->
+    <section class="screen" id="screen-truck" hidden aria-labelledby="truck-title">
+      <div class="offline-strip" role="status"></div>
+      <div class="page">
+        <h1 class="page-title" id="truck-title">Truck readings</h1>
+        <p class="page-sub" id="truck-sub">Waiting for the truck</p>
+        <div class="grid-2">
+          <div class="panel full">
+            <h2>Every reading <span class="aside" id="peaks-since"></span></h2>
+            <table class="readings">
+              <thead><tr><th>Reading</th><th class="num">Now</th><th class="num">Normal</th><th class="num">Highest</th></tr></thead>
+              <tbody id="readings-body"></tbody>
+            </table>
+          </div>
+          <div class="panel">
+            <h2>Fault codes <span class="aside" id="fault-count"></span></h2>
+            <div id="faults"></div>
+          </div>
+          <div class="panel">
+            <h2>Fuel trims <span class="aside">normal within 10%</span></h2>
+            <table>
+              <thead><tr><th></th><th class="num">Short term</th><th class="num">Long term</th></tr></thead>
+              <tbody>
+                <tr><td>Bank 1</td><td class="num live-value" id="stft1">-</td><td class="num live-value" id="ltft1">-</td></tr>
+                <tr><td>Bank 2</td><td class="num live-value" id="stft2">-</td><td class="num live-value" id="ltft2">-</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="panel full">
+            <h2>Modules <span class="aside" id="modules-count"></span></h2>
+            <div id="modules"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TRIP -->
+    <section class="screen" id="screen-trip" hidden aria-labelledby="trip-title">
+      <div class="offline-strip" role="status"></div>
+      <div class="page">
+        <h1 class="page-title" id="trip-title">This trip</h1>
+        <p class="page-sub" id="trip-sub">Waiting for the truck</p>
+        <div class="figures">
+          <div class="figure"><div class="k">Distance</div><div class="v"><span class="live-value" id="trip-dist">-</span><small>mi</small></div></div>
+          <div class="figure"><div class="k">Average</div><div class="v"><span class="live-value" id="trip-mpg">-</span><small>mpg</small></div><div class="s" id="trip-mpg-inst"></div></div>
+          <div class="figure"><div class="k">Fuel used</div><div class="v"><span class="live-value" id="trip-fuel">-</span><small>gal</small></div></div>
+          <div class="figure"><div class="k">Drive score</div><div class="v"><span class="live-value" id="trip-score">-</span><small>of 100</small></div></div>
+        </div>
+        <div class="panel" style="margin-top:18px" id="hist">
+          <div class="hist-head">
+            <h2>Last <span id="hist-mins">30</span> minutes</h2>
+            <div class="segmented" id="hist-pick" role="group" aria-label="Which reading to chart" style="margin:0">
+              <button data-h="speed" aria-pressed="true">Speed</button>
+              <button data-h="coolant_temp" aria-pressed="false">Coolant</button>
+              <button data-h="trans_temp" aria-pressed="false">Trans</button>
+              <button data-h="rpm" aria-pressed="false">Engine</button>
+              <button data-h="battery_v" aria-pressed="false">Battery</button>
+            </div>
+          </div>
+          <svg class="hist-svg" id="hist-svg" viewBox="0 0 1000 220" preserveAspectRatio="none" role="img" aria-label="History chart"></svg>
+          <div class="hist-sum" id="hist-sum"><span>No history yet. It fills in while the engine runs.</span></div>
+          <div class="hist-sum" id="trip-more"></div>
+        </div>
+        <div class="grid-2">
+          <div class="panel">
+            <h2>Fuel tank</h2>
+            <div class="vital-value live-value" id="tank-gal">-</div>
+            <div class="fuel-bar" id="tank-bar"><i id="tank-fill"></i></div>
+            <p class="page-sub" id="tank-range"></p>
+          </div>
+          <div class="panel">
+            <h2>Best runs</h2>
+            <div class="list-row"><div class="main"><b>0 to 60 mph</b></div><div class="live-value" id="best-060">-</div></div>
+            <div class="list-row"><div class="main"><b>Quarter mile</b><span id="best-qm-mph"></span></div><div class="live-value" id="best-qm">-</div></div>
+            <div class="list-row"><div class="main"><b>Odometer</b></div><div class="live-value" id="odometer">-</div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MUSIC -->
+    <section class="screen" id="screen-music" hidden aria-label="Music">
+      <div class="music" id="music-on" hidden>
+        <div class="cover" id="cover"><span>No cover</span></div>
+        <div>
+          <h1 class="track-title" id="track-title">Nothing playing</h1>
+          <p class="track-artist" id="track-artist">Start a song on your phone first.</p>
+          <div class="progress">
+            <div class="progress-track" id="progress-track" role="slider" aria-label="Song position" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0"><i id="progress-fill"></i></div>
+            <div class="progress-times"><span id="t-cur">0:00</span><span id="t-dur">0:00</span></div>
+          </div>
+          <div class="controls">
+            <button class="ctl" type="button" id="btn-prev" aria-label="Previous song">Back</button>
+            <button class="ctl primary" type="button" id="btn-play">Play</button>
+            <button class="ctl" type="button" id="btn-next" aria-label="Next song">Next</button>
+          </div>
+          <label class="volume">Volume <input type="range" min="0" max="100" step="5" id="volume"></label>
+        </div>
+      </div>
+      <div class="page" id="music-off">
+        <h1 class="page-title">Music</h1>
+        <p class="page-sub" id="music-off-text">Checking Spotify</p>
+        <button class="btn primary" type="button" id="btn-spotify-connect" style="margin-top:18px" hidden>Connect Spotify</button>
+      </div>
+    </section>
+
+    <!-- MAP -->
+    <section class="screen" id="screen-map" hidden aria-labelledby="map-title">
+      <div class="map-wrap">
+        <div class="map-canvas" id="map-canvas"><div class="map-note" id="map-note">Opening the map</div></div>
+        <div class="map-side">
+          <div class="panel">
+            <h1 class="page-title" id="map-title">Map</h1>
+            <form class="field" id="trip-form" autocomplete="off">
+              <input type="text" id="trip-dest" placeholder="Where to?" aria-label="Destination" enterkeyhint="go">
+              <button class="btn primary" type="submit">Go</button>
+            </form>
+            <p class="map-gps" id="map-gps">Waiting for a GPS fix.</p>
+            <button class="btn" type="button" id="map-center" style="margin-top:12px" hidden>Center on truck</button>
+          </div>
+          <div class="panel" id="map-trip" hidden>
+            <h2>Trip</h2>
+            <p id="map-trip-text"></p>
+            <p class="page-sub" id="map-trip-next"></p>
+            <button class="btn" type="button" id="btn-end-trip-2" style="margin-top:12px">End trip</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CAMERAS -->
+    <section class="screen" id="screen-cams" hidden aria-labelledby="cams-title">
+      <div class="page" style="max-width:none">
+        <h1 class="page-title" id="cams-title">Cameras</h1>
+        <p class="page-sub" id="cams-sub">No cameras are connected yet, so the views below play a sample clip.</p>
+        <div class="cams">
+          <div class="cam wide" data-cam="front">
+            <div class="cam-view"></div>
+            <div class="cam-bar"><span class="name">Front</span><span class="pill"></span><button class="btn" type="button" data-act="snap">Save picture</button><button class="btn" type="button" data-act="full">Full screen</button></div>
+            <p class="cam-note"></p>
+          </div>
+          <div class="cam" data-cam="rear">
+            <div class="cam-view"></div>
+            <div class="cam-bar"><span class="name">Rear</span><span class="pill"></span><button class="btn" type="button" data-act="snap">Save picture</button><button class="btn" type="button" data-act="full">Full screen</button></div>
+            <p class="cam-note"></p>
+          </div>
+          <div class="cam" data-cam="cab">
+            <div class="cam-view"></div>
+            <div class="cam-bar"><span class="name">Cabin</span><span class="pill"></span><button class="btn" type="button" data-act="snap">Save picture</button><button class="btn" type="button" data-act="full">Full screen</button></div>
+            <p class="cam-note"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- BUILD -->
+    <section class="screen" id="screen-build" hidden aria-labelledby="build-title">
+      <div class="page">
+        <h1 class="page-title" id="build-title">Build</h1>
+        <p class="page-sub" id="build-sub">Waiting for the build list</p>
+        <div class="figures">
+          <div class="figure"><div class="k">Installed</div><div class="v live-value" id="bld-pct">-</div><div class="s" id="bld-left"></div></div>
+          <div class="figure"><div class="k">Parts</div><div class="v live-value" id="bld-count">-</div><div class="s" id="bld-phase"></div></div>
+          <div class="figure"><div class="k">At the crank</div><div class="v live-value" id="bld-crank">-</div><div class="s" id="bld-crank-tq"></div></div>
+          <div class="figure"><div class="k">At the wheels</div><div class="v live-value" id="bld-wheel">-</div><div class="s" id="bld-wheel-tq"></div></div>
+        </div>
+        <div class="grid-2">
+          <div class="panel full">
+            <h2>Parts<span class="aside">Tap a part's status to move it to the next step</span></h2>
+            <div class="build-list" id="bld-list"><p class="empty">No parts yet.</p></div>
+          </div>
+          <div class="panel full">
+            <h2>Add a part</h2>
+            <form class="form" id="bld-form" autocomplete="off">
+              <label class="wide">Name<input type="text" id="bld-name" required maxlength="120"></label>
+              <label>Part number<input type="text" id="bld-pn" maxlength="60"></label>
+              <label>Status<select id="bld-status">
+                <option value="ordered">Ordered</option><option value="on_hand" selected>On hand</option>
+                <option value="installed_truck">In truck</option><option value="installed_engine">On engine</option>
+              </select></label>
+              <label>Power gain (hp)<input type="number" id="bld-hp" inputmode="decimal" min="0" step="1"></label>
+              <label>Torque gain (lb-ft)<input type="number" id="bld-tq" inputmode="decimal" min="0" step="1"></label>
+              <div class="actions"><button class="btn primary" type="submit">Add part</button><span class="form-msg" id="bld-msg" role="status"></span></div>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- LAUNCH -->
+    <section class="screen" id="screen-launch" hidden aria-labelledby="launch-title">
+      <div class="page">
+        <h1 class="page-title" id="launch-title">Launch</h1>
+        <p class="page-sub">Times a quarter-mile run from a stop. Only on a track or a closed road.</p>
+        <div class="launch-row">
+          <div class="launch-big">
+            <div class="launch-stage" id="launch-stage">Not staged</div>
+            <p class="page-sub" id="launch-help">Stage when you're lined up, then launch.</p>
+            <button class="launch-btn" type="button" id="launch-btn">Stage</button>
+          </div>
+          <div class="panel">
+            <h2>Best</h2>
+            <table><tbody>
+              <tr><td>Quarter mile</td><td class="num live-value" id="lc-best-et">-</td></tr>
+              <tr><td>Trap speed</td><td class="num live-value" id="lc-best-mph">-</td></tr>
+              <tr><td>0 to 60</td><td class="num live-value" id="lc-best-060">-</td></tr>
+            </tbody></table>
+          </div>
+          <div class="panel full" style="grid-column:1/-1">
+            <h2>Last run<span class="aside" id="lc-last-date"></span></h2>
+            <table class="splits"><tbody id="lc-splits"><tr><td class="empty">No runs yet.</td></tr></tbody></table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SHOW -->
+    <section class="screen" id="screen-show" hidden aria-labelledby="show-title">
+      <div class="page">
+        <h1 class="page-title" id="show-title">Show mode</h1>
+        <p class="page-sub">Archer puts on a show through the speakers. Parked only.</p>
+        <div class="show-grid" id="show-grid">
+          <button type="button" data-mode="FLEX" aria-pressed="false">Flex</button>
+          <button type="button" data-mode="SLAM" aria-pressed="false">Slam</button>
+          <button type="button" data-mode="DRUNK" aria-pressed="false">Drunk</button>
+          <button type="button" data-mode="STALKER" aria-pressed="false">Stalker</button>
+          <button type="button" data-mode="KAREN" aria-pressed="false">Karen</button>
+          <button type="button" data-mode="STADIUM" aria-pressed="false">Stadium</button>
+          <button type="button" data-mode="THERAPY" aria-pressed="false">Therapy</button>
+          <button type="button" data-mode="CONCERT" aria-pressed="false">Concert</button>
+          <button type="button" data-mode="GOODBYE" aria-pressed="false">Goodbye</button>
+        </div>
+        <p class="show-msg" id="show-msg" role="status"></p>
+      </div>
+    </section>
+    <!-- SYSTEM -->
+    <section class="screen" id="screen-system" hidden aria-labelledby="system-title">
+      <div class="page">
+        <h1 class="page-title" id="system-title">System</h1>
+        <p class="page-sub" id="system-sub">Sign-in code, invites, devices, passenger requests and Archer's log. Parked only.</p>
+        <div class="grid-2">
+          <div class="panel">
+            <h2>Sign-in code</h2>
+            <div class="code off live-value" id="code-now">------</div>
+            <p class="page-sub" id="code-status">Loading</p>
+            <p class="page-sub" id="code-auto" hidden>On by itself until a main phone is registered.</p>
+            <div class="sys-row">
+              <button class="btn" type="button" id="code-toggle">Turn on</button>
+              <button class="btn" type="button" id="code-new">New code</button>
+            </div>
+          </div>
+          <div class="panel">
+            <h2>Invite someone</h2>
+            <p class="page-sub">Makes a code that works once.</p>
+            <div class="sys-row">
+              <select id="inv-tier" aria-label="Access level"><option value="2">Tier 2</option><option value="3">Tier 3</option></select>
+              <button class="btn" type="button" id="inv-make">Make code</button>
+            </div>
+            <div class="code" id="inv-code" hidden></div>
+          </div>
+          <div class="panel">
+            <h2>Devices <span class="aside" id="dev-count"></span></h2>
+            <div id="dev-list"><p class="page-sub">Loading</p></div>
+          </div>
+          <div class="panel">
+            <h2>Passenger requests <span class="aside">this session</span></h2>
+            <div id="req-log"><p class="page-sub">No requests yet.</p></div>
+          </div>
+          <div class="panel full">
+            <h2>Log <span class="aside" id="log-count"></span></h2>
+            <div class="sys-row">
+              <div class="segmented" id="log-filter" role="group" aria-label="Show">
+                <button type="button" data-f="all" aria-pressed="true">All</button>
+                <button type="button" data-f="error" aria-pressed="false">Errors</button>
+                <button type="button" data-f="warn" aria-pressed="false">Warnings</button>
+                <button type="button" data-f="info" aria-pressed="false">Info</button>
+              </div>
+            </div>
+            <div class="field">
+              <input type="search" id="log-search" placeholder="Search the log" aria-label="Search the log">
+              <button class="btn" type="button" id="log-refresh">Refresh</button>
+              <button class="btn" type="button" id="log-download">Download</button>
+            </div>
+            <div class="log" id="log-out"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="request" id="request" role="region" aria-label="Passenger request" aria-live="polite" hidden>
+    <div class="request-text">
+      <div class="request-from"><span id="req-from"></span><span id="req-more"></span></div>
+      <div class="request-msg" id="req-msg"></div>
+    </div>
+    <div class="request-btns">
+      <button class="btn primary" type="button" id="req-approve">Approve</button>
+      <button class="btn" type="button" id="req-deny">Deny</button>
+      <button class="btn quiet" type="button" id="req-later">Later</button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet-backdrop" id="sheet" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+    <h2 id="sheet-title">Settings</h2>
+    <div class="setting">
+      <div class="label">Screen</div>
+      <div class="desc">Day for sunlight, Night for a dim warm screen, Red to keep your eyes adjusted.</div>
+      <div class="segmented" id="theme-choice">
+        <button type="button" data-theme-choice="dark">Dark</button>
+        <button type="button" data-theme-choice="day">Day</button>
+        <button type="button" data-theme-choice="night">Night</button>
+        <button type="button" data-theme-choice="red">Red</button>
+      </div>
+    </div>
+    <div class="setting">
+      <div class="label">Engine speed</div>
+      <div class="desc">A bar across the screen, or a round dial like the truck's cluster.</div>
+      <div class="segmented" id="tach-choice">
+        <button type="button" data-tach-choice="bar">Bar</button>
+        <button type="button" data-tach-choice="dial">Dial</button>
+      </div>
+    </div>
+    <div class="setting"><div class="label">Vehicle</div><div class="desc" id="set-vehicle">Not set</div></div>
+    <div class="setting"><div class="label">Data from</div><div class="desc" id="set-source">Waiting for the truck</div></div>
+    <div class="setting"><div class="label">This design</div><div class="desc">Archer v2, a fresh design for comparison (branch archer-redesign-v2). Cameras play a sample clip until a real camera is connected.</div></div>
+    <div class="sheet-actions">
+      <button class="btn danger" type="button" id="btn-logout">Sign out</button>
+      <button class="btn primary" type="button" id="btn-close-sheet">Done</button>
+    </div>
+  </div>
+</div>
+
+<div class="voice" id="voice" role="dialog" aria-labelledby="voice-title" hidden>
+  <div class="voice-head">
+    <h2 id="voice-title">Ask Archer</h2>
+    <button class="btn" type="button" id="voice-mic">Speak</button>
+    <button class="btn" type="button" id="voice-close">Close</button>
+  </div>
+  <form class="field" id="voice-form" autocomplete="off">
+    <input type="text" id="voice-input" placeholder="Say or type a command" aria-label="Command" enterkeyhint="send">
+    <button class="btn primary" type="submit">Send</button>
+  </form>
+  <p class="voice-reply" id="voice-reply" role="status" aria-live="polite"></p>
+  <p class="voice-hint">Try "take me to Walmart", "status", "next song" or "show map".</p>
+</div>
+
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+'use strict';
+// ─────────────────────────────────────────────────────────────
+// Archer v2. It never changes how the truck runs. What it sends:
+// music controls, voice commands, directions requests, build-list
+// edits, drag-timer stage and launch, show mode, answers to passenger
+// requests, sign-in code and invite changes, and sign-out.
+// ─────────────────────────────────────────────────────────────
+
+const $ = id => document.getElementById(id);
+const fmtTime = t => t.toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'});
+const num = v => (v == null || v === '' || isNaN(Number(v))) ? null : Number(v);
+
+// ── Security token (same contract as the current page) ──
+let csrfToken = '';
+(async () => { try { const r = await fetch('/csrf_token'); csrfToken = (await r.json()).token || ''; } catch (e) {} })();
+const csrfHeaders = () => ({'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken});
+
+// ── Readings: scale, normal range and rules for each one ──
+// Thresholds are Archer's (GMT800 6.0L / 4L80E), unchanged from the current design.
+const READINGS = {
+  coolant:   {name: 'Coolant', unit: '°F', min: 100, max: 260, step: 20, normal: [160, 210], dp: 0},
+  oilPsi:    {name: 'Oil pressure', unit: 'psi', min: 0, max: 80, step: 10, normal: [20, 65], dp: 0},
+  transTemp: {name: 'Trans temp', unit: '°F', min: 80, max: 260, step: 20, normal: [150, 220], dp: 0},
+  battery:   {name: 'Battery', unit: 'V', min: 10, max: 16, step: 1, normal: [13, 14.8], dp: 1},
+  oilTemp:   {name: 'Oil temp', unit: '°F', min: 100, max: 280, step: 20, normal: [180, 230], dp: 0},
+};
+const DRIVE_VITALS = ['coolant', 'oilPsi', 'transTemp', 'battery'];
+
+// Out-of-range values, or a jump no engine makes in one poll, are held back
+// until the next poll agrees. Meanwhile the reading shows a dash and alarms
+// keep the last good value. [lowest, highest, biggest believable change]
+const SENSOR_SANE = {coolant: [-40, 300, 40], oilTemp: [-40, 320, 40], transTemp: [-40, 320, 40], oilPsi: [0, 120, 60], battery: [0, 20, 4]};
+const value = {}, doubt = {}, pending = {};
+function takeReading(key, raw) {
+  const v = num(raw), r = SENSOR_SANE[key];
+  if (v == null || v < r[0] || v > r[1]) { doubt[key] = true; return; }
+  const last = value[key];
+  const jump = last != null && Math.abs(v - last) > r[2];
+  const agrees = pending[key] != null && Math.abs(v - pending[key]) <= r[2];
+  if (jump && !agrees) { pending[key] = v; doubt[key] = true; return; }
+  pending[key] = null; doubt[key] = false; value[key] = v;
+}
+
+// Oil pressure and the 13 V caution are judged only once the engine has run
+// for 3 seconds: 0 psi and 12.5 V with the engine off are normal.
+let engOnSince = 0;
+function engineSettled(rpm) {
+  if (!(rpm > 400)) { engOnSince = 0; return false; }
+  if (!engOnSince) engOnSince = Date.now();
+  return Date.now() - engOnSince > 3000;
+}
+
+// Returns {state, word, alert}. state: good | cold | caution | alarm | off | doubt.
+// Uses the last good value, so a doubtful reading never hides an alarm.
+function judge(key, settled) {
+  const v = value[key];
+  if (v == null) return doubt[key] ? {state: 'doubt', word: 'Checking sensor'} : {state: 'off', word: 'No reading'};
+  const f = n => n.toFixed(READINGS[key].dp);
+  switch (key) {
+    case 'coolant':
+      if (v > 220) return {state: 'alarm', word: 'Overheating', alert: `Coolant is ${f(v)}°F. Pull over when it's safe and let the engine idle.`};
+      if (v > 210) return {state: 'caution', word: 'Running hot', alert: `Coolant is ${f(v)}°F, above its normal 160 to 210°F.`};
+      if (v < 160) return {state: 'cold', word: 'Warming up'};
+      return {state: 'good', word: 'Normal'};
+    case 'oilPsi':
+      if (!settled) return {state: 'off', word: 'Engine off'};
+      if (v < 20) return {state: 'alarm', word: 'Low', alert: `Oil pressure is ${f(v)} psi. Pull over when it's safe and shut the engine off.`};
+      return {state: 'good', word: 'Normal'};
+    case 'transTemp':
+      if (v > 220) return {state: 'caution', word: 'Running hot', alert: `Trans temp is ${f(v)}°F, above its normal 150 to 220°F. Ease off if you're towing.`};
+      if (v < 150) return {state: 'cold', word: 'Warming up'};
+      return {state: 'good', word: 'Normal'};
+    case 'battery':
+      if (v < 11.5) return {state: 'alarm', word: 'Very low', alert: `Battery is ${f(v)} V. The truck may not restart.`};
+      if (!settled) return {state: 'off', word: 'Engine off'};
+      if (v < 13) return {state: 'caution', word: 'Charging low', alert: `Battery is ${f(v)} V with the engine running. The alternator may not be charging.`};
+      return {state: 'good', word: 'Normal'};
+    case 'oilTemp':
+      if (v > 230) return {state: 'alarm', word: 'High', alert: `Oil temperature is ${f(v)}°F, above 230°F. Ease off and let it cool.`};
+      if (v < 180) return {state: 'cold', word: 'Warming up'};
+      return {state: 'good', word: 'Normal'};
+  }
+}
+const RANK = {alarm: 3, caution: 2};
+
+// ── Live state ──
+let d = null;                 // last /display_data answer
+const target = {speed: 0, rpm: 0}, shown = {speed: 0, rpm: 0};
+let fails = 0, lastLiveAt = null, offline = false;
+let moving = false, screen = 'drive';
+const LOCKED = ['truck', 'trip', 'map', 'cams', 'build', 'launch', 'show', 'system'];
+const peaks = {}; const pageOpenedAt = new Date();
+
+// ── Polling ──
+async function poll() {
+  try {
+    const r = await fetch('/display_data');
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    d = await r.json();
+    fails = 0; lastLiveAt = new Date();
+    if (offline) setOffline(false);
+    const sd = d.sensor_data || {};
+    if (num(d.speed) != null) target.speed = num(d.speed);
+    if (num(d.rpm) != null) target.rpm = num(d.rpm);
+    takeReading('coolant', d.coolant);
+    takeReading('oilTemp', d.oil_temp);
+    takeReading('battery', d.battery);
+    takeReading('oilPsi', sd.oil_pressure);
+    takeReading('transTemp', sd.trans_temp);
+    for (const k of ['coolant', 'oilTemp', 'oilPsi', 'transTemp', 'battery']) notePeak(k, value[k]);
+    notePeak('rpm', target.rpm); notePeak('boost', num(d.boost));
+    noteFix(num(d.gps_lat), num(d.gps_lon), 'truck');
+    updateMoving(target.speed);
+    render();
+  } catch (e) {
+    fails++;
+    if (fails >= 4 && !offline) setOffline(true);
+  }
+}
+function notePeak(k, v) {
+  if (v == null) return;
+  if (!peaks[k] || v > peaks[k].v) peaks[k] = {v, at: new Date()};
+}
+
+function setOffline(on) {
+  offline = on;
+  document.body.classList.toggle('offline', on);
+  renderLink();
+}
+
+// Moving above 10 mph, parked again under 7 (stops it flickering at 9 to 11).
+function updateMoving(speed) {
+  const was = moving;
+  if (!moving && speed > 10) moving = true;
+  else if (moving && speed < 7) moving = false;
+  if (was === moving) return;
+  document.body.classList.toggle('moving', moving);
+  document.querySelectorAll('.nav button').forEach(b => {
+    const locked = moving && LOCKED.includes(b.dataset.screen);
+    b.classList.toggle('locked', locked);
+    const why = b.querySelector('.why'); if (why) why.hidden = !locked;
+  });
+  $('settings-btn').setAttribute('aria-disabled', moving ? 'true' : 'false');
+  if (moving && LOCKED.includes(screen)) { show('drive'); toast('Back to Drive while you\'re moving.'); }
+  if (moving && !$('sheet').hidden) closeSheet();
+}
+
+// ── Rendering ──
+function render() {
+  if (!d) return;
+  const settled = engineSettled(target.rpm);
+  const name = d.vehicle_name || 'Sierra 2500HD';
+  $('vehicle-name').textContent = name;
+  $('set-vehicle').textContent = d.vehicle_make ? name : `${name} (not set yet)`;
+  renderLink();
+  renderDrive(settled);
+  if (screen === 'truck') renderTruck(settled);
+  if (screen === 'trip') renderTrip();
+  if (screen === 'cams') renderCams();
+  if (screen === 'build') renderBuild();
+  if (screen === 'launch') renderLaunch();
+  renderTrip2();
+}
+
+function renderLink() {
+  const pill = $('link-pill'), detail = $('link-detail');
+  pill.className = 'pill';
+  if (offline) {
+    pill.textContent = 'Offline';
+    const ago = lastLiveAt ? Math.round((Date.now() - lastLiveAt) / 1000) : null;
+    detail.textContent = lastLiveAt ? `Last reading ${fmtTime(lastLiveAt)}` : 'No readings yet';
+    const msg = lastLiveAt
+      ? `Archer isn't getting data. These are the last readings, from ${fmtTime(lastLiveAt)} (${ago < 120 ? ago + ' s' : Math.round(ago / 60) + ' min'} ago).`
+      : `Archer can't reach the truck yet.`;
+    document.querySelectorAll('.offline-strip').forEach(s => { s.textContent = msg; });
+    $('set-source').textContent = 'Offline';
+    return;
+  }
+  const mode = d ? d.obd_mode : null;
+  const words = {REAL_OBD: 'Live', EMULATED: 'Test data', BEAMNG: 'BeamNG', DISCONNECTED: 'No engine data'};
+  pill.textContent = words[mode] || 'Connecting';
+  const fc = d ? num(d.fault_count) : null;
+  detail.textContent = fc ? `${fc} fault code${fc === 1 ? '' : 's'}` : '';
+  $('set-source').textContent = {REAL_OBD: 'The truck, live', EMULATED: 'Test data from the emulator, not the truck', BEAMNG: 'BeamNG simulator', DISCONNECTED: 'No engine data (engine off or adapter unplugged)'}[mode] || 'Waiting for the truck';
+}
+
+function vitalNode(key) {
+  let el = document.getElementById('v-' + key);
+  if (el) return el;
+  const R = READINGS[key];
+  el = document.createElement('div');
+  el.className = 'vital'; el.id = 'v-' + key;
+  const lo = (R.normal[0] - R.min) / (R.max - R.min) * 100, hi = (R.normal[1] - R.min) / (R.max - R.min) * 100;
+  // Static markup only; every server value below goes in with textContent.
+  el.innerHTML =
+    '<div class="vital-head"><span class="vital-name"></span><span class="vital-state"></span></div>' +
+    '<div class="vital-row"><div class="vital-value live-value"></div>' +
+    '<div><div class="band-track"><span class="band-normal"></span><span class="marker"></span></div>' +
+    '<div class="ticks"></div><div class="scale-words"><span class="end"></span><span class="band-words"></span><span class="end"></span></div></div></div>';
+  addTicks(el, R.min, R.max, R.step, [String(R.min), String(R.max)]);
+  const band = el.querySelector('.band-normal');
+  band.style.left = lo + '%'; band.style.width = (hi - lo) + '%';
+  el.querySelector('.vital-name').textContent = R.name;
+  el.querySelector('.band-words').textContent = `Normal ${R.normal[0]} to ${R.normal[1]} ${R.unit}`;
+  $('vitals').appendChild(el);
+  return el;
+}
+
+// Cluster-style scale: a tick at each step, taller at the ends, end numbers under it.
+function addTicks(el, min, max, step, ends) {
+  const box = el.querySelector('.ticks');
+  for (let v = min; v <= max + 1e-9; v += step) {
+    const t = document.createElement('span');
+    if (Math.abs(v - min) < 1e-9 || Math.abs(v - max) < 1e-9) t.className = 'end';
+    t.style.left = ((v - min) / (max - min) * 100) + '%';
+    box.appendChild(t);
+  }
+  const e = el.querySelectorAll('.scale-words .end');
+  e[0].textContent = ends[0]; e[1].textContent = ends[1];
+}
+
+function setValue(el, text, unit) {
+  el.textContent = text;
+  if (unit) { const u = document.createElement('small'); u.textContent = unit; el.appendChild(u); }
+}
+
+function renderVital(key, j) {
+  const R = READINGS[key], el = vitalNode(key), v = value[key];
+  // A doubtful reading shows a dash and says so, but j (the alarm) still uses the last good value.
+  const shownState = doubt[key] ? {state: 'doubt', word: 'Checking sensor'} : j;
+  setValue(el.querySelector('.vital-value'), doubt[key] || v == null ? '-' : v.toFixed(R.dp), doubt[key] || v == null ? '' : R.unit);
+  const st = el.querySelector('.vital-state');
+  st.textContent = shownState.word; st.className = 'vital-state st-' + shownState.state;
+  const mk = el.querySelector('.marker');
+  mk.className = 'marker mk-' + shownState.state;
+  mk.hidden = v == null;
+  if (v != null) mk.style.left = Math.max(0, Math.min(100, (v - R.min) / (R.max - R.min) * 100)) + '%';
+}
+
+function renderDrive(settled) {
+  const judged = {};
+  for (const k of Object.keys(READINGS)) judged[k] = judge(k, settled);
+  // Oil temp joins the Drive list only when it is the problem.
+  const showOilTemp = !!RANK[judged.oilTemp.state];
+  vitalNode('oilTemp').hidden = !showOilTemp;
+  DRIVE_VITALS.forEach(k => renderVital(k, judged[k]));
+  if (showOilTemp) renderVital('oilTemp', judged.oilTemp);
+  renderFuelVital();
+
+  // Worst problem first; the whole screen names it in words.
+  const problems = Object.keys(judged).filter(k => RANK[judged[k].state])
+    .sort((a, b) => RANK[judged[b].state] - RANK[judged[a].state]);
+  const fuelLow = !!d.fuel_low && !problems.length;
+  const alert = $('alert'), line = $('status-line');
+  if (problems.length) {
+    const j = judged[problems[0]];
+    alert.hidden = false; alert.className = 'alert ' + j.state;
+    alert.textContent = j.alert;
+    if (problems.length > 1) {
+      const more = document.createElement('span'); more.className = 'alert-more';
+      more.textContent = 'Also: ' + problems.slice(1).map(k => `${READINGS[k].name.toLowerCase()} ${judged[k].word.toLowerCase()}`).join(', ');
+      alert.appendChild(more);
+    }
+    line.textContent = `${READINGS[problems[0]].name} ${j.word.toLowerCase()}`;
+    line.className = 'status-line ' + j.state;
+  } else {
+    alert.hidden = true;
+    const cold = Object.keys(judged).some(k => judged[k].state === 'cold');
+    line.className = 'status-line' + (fuelLow ? ' caution' : '');
+    line.textContent = fuelLow ? 'Fuel is low' : !settled ? (target.rpm > 0 ? 'Engine starting' : 'Engine off') : cold ? 'Warming up' : 'Everything is normal';
+  }
+  const sub = [];
+  if (typeof d.weather === 'string' && d.weather && !/^None/.test(d.weather)) {
+    const m = d.weather.match(/^(-?\d+)F\s+(.+)$/);
+    sub.push(m ? `${m[1]}°F, ${m[2].charAt(0).toUpperCase() + m[2].slice(1).toLowerCase()}` : d.weather);
+  }
+  if (typeof d.road === 'string' && d.road && d.road !== 'None') sub.push(d.road);
+  if (num(d.trip_distance)) sub.push(`${num(d.trip_distance).toFixed(1)} mi this trip`);
+  $('status-sub').textContent = sub.join(' · ');
+
+  // Gear: the selector letter when stopped, the 4L80E gear when rolling.
+  const g = num((d.sensor_data || {}).gear_pos);
+  const rolling = target.speed >= 1;
+  $('gear-letter').textContent = rolling ? (g >= 1 && g <= 4 ? String(g) : '-') : (typeof d.prndl === 'string' && d.prndl ? d.prndl : '-');
+  $('gear-strip').querySelectorAll('span').forEach((s, i) => s.classList.toggle('on', rolling && g === i + 1));
+}
+
+function renderFuelVital() {
+  let el = document.getElementById('v-fuel');
+  if (!el) {
+    el = document.createElement('div'); el.className = 'vital'; el.id = 'v-fuel';
+    el.innerHTML = '<div class="vital-head"><span class="vital-name">Fuel</span><span class="vital-state"></span></div>' +
+      '<div class="vital-row"><div class="vital-value live-value"></div><div><div class="band-track"><span class="marker"></span></div>' +
+      '<div class="ticks"></div><div class="scale-words"><span class="end"></span><span class="band-words"></span><span class="end"></span></div></div></div>';
+    addTicks(el, 0, 100, 25, ['E', 'F']);
+    $('vitals').appendChild(el);
+  }
+  const pct = num(d.fuel_pct), range = num(d.fuel_range) > 0 ? num(d.fuel_range) : null, gal = num(d.fuel_gal);
+  const st = el.querySelector('.vital-state'), mk = el.querySelector('.marker');
+  if (pct == null) { setValue(el.querySelector('.vital-value'), '-'); st.textContent = 'No reading'; st.className = 'vital-state st-off'; mk.hidden = true; return; }
+  setValue(el.querySelector('.vital-value'), String(Math.round(pct)), '%');
+  const state = d.fuel_low ? 'caution' : 'good';
+  st.className = 'vital-state st-' + state;
+  st.textContent = range != null ? `About ${Math.round(range)} mi left` : (d.fuel_low ? 'Low' : 'Normal');
+  mk.hidden = false; mk.className = 'marker mk-' + state; mk.style.left = Math.max(0, Math.min(100, pct)) + '%';
+  el.querySelector('.band-words').textContent = gal != null ? `${gal.toFixed(1)} gal in the tank` : '';
+}
+
+function renderTruck(settled) {
+  const sd = d.sensor_data || {};
+  const rows = [];
+  for (const k of ['coolant', 'oilTemp', 'oilPsi', 'transTemp', 'battery']) {
+    const R = READINGS[k], j = doubt[k] ? {state: 'doubt', word: 'Checking sensor'} : judge(k, settled), v = value[k];
+    rows.push({name: R.name, now: doubt[k] || v == null ? '-' : `${v.toFixed(R.dp)} ${R.unit}`, state: j.state, word: j.word,
+      normal: `${R.normal[0]} to ${R.normal[1]} ${R.unit}`, peak: peaks[k] ? `${peaks[k].v.toFixed(R.dp)} ${R.unit}` : '-'});
+  }
+  if (d.battery_aux_live && num(d.battery_aux) != null) rows.push({name: 'Second battery', now: `${num(d.battery_aux).toFixed(1)} V`, normal: '12.4 V or more', peak: '-'});
+  rows.push({name: 'Engine speed', now: `${Math.round(target.rpm).toLocaleString()} rpm`, normal: 'Redline 5,000', ownWords: true, peak: peaks.rpm ? `${Math.round(peaks.rpm.v).toLocaleString()} rpm` : '-'});
+  if (num(d.boost) != null) rows.push({name: 'Boost', now: `${num(d.boost).toFixed(1)} psi`, normal: '-', peak: peaks.boost ? `${peaks.boost.v.toFixed(1)} psi` : '-'});
+  if (num(sd.afr) != null) rows.push({name: 'Air-fuel ratio', now: num(sd.afr).toFixed(1), normal: '14.7 at cruise', peak: '-'});
+  if (num(d.engine_load) != null) rows.push({name: 'Engine load', now: `${Math.round(num(d.engine_load))}%`, normal: '-', peak: '-'});
+  if (num(d.timing) != null) rows.push({name: 'Ignition timing', now: `${num(d.timing).toFixed(1)}°`, normal: '-', peak: '-'});
+  if (num(d.maf) != null) rows.push({name: 'Air flow', now: `${num(d.maf).toFixed(1)} g/s`, normal: '-', peak: '-'});
+  const body = $('readings-body'); body.textContent = '';
+  for (const r of rows) {
+    const tr = document.createElement('tr');
+    const td0 = document.createElement('td'); td0.textContent = r.name;
+    if (r.word) { const n = document.createElement('span'); n.className = 'note st-' + r.state; n.textContent = r.word; td0.appendChild(n); }
+    tr.appendChild(td0);
+    [r.now, r.normal, r.peak].forEach((c, i) => {
+      const td = document.createElement('td'); td.className = 'num' + (i === 0 ? ' live-value' : i === 1 ? ' r-normal' + (r.ownWords ? ' r-own' : '') : ' r-peak') + (i && c === '-' ? ' r-none' : ''); td.textContent = c; tr.appendChild(td);
+    });
+    if (r.normal === '-' && r.peak === '-') tr.className = 'r-short';
+    body.appendChild(tr);
+  }
+  $('peaks-since').textContent = `highest since ${fmtTime(pageOpenedAt)}`;
+
+  const faults = Array.isArray(d.active_faults) ? d.active_faults : [];
+  $('fault-count').textContent = faults.length ? `${faults.length} active` : '';
+  const fl = $('faults'); fl.textContent = '';
+  if (!faults.length) { const p = document.createElement('p'); p.className = 'empty'; p.textContent = 'No fault codes.'; fl.appendChild(p); }
+  for (const f of faults) {
+    const row = document.createElement('div'); row.className = 'list-row';
+    const main = document.createElement('div'); main.className = 'main';
+    const b = document.createElement('b'); b.textContent = f.code || 'Code';
+    const s = document.createElement('span'); s.textContent = [f.desc, f.module].filter(Boolean).join(' · ');
+    main.append(b, s); row.appendChild(main);
+    if (f.severity) {
+      const sev = String(f.severity);
+      const p = document.createElement('span'); p.className = 'pill' + (/crit|high|severe/i.test(sev) ? ' alarm' : '');
+      p.textContent = sev.charAt(0).toUpperCase() + sev.slice(1); row.appendChild(p);
+    }
+    fl.appendChild(row);
+  }
+
+  const trim = v => v == null ? '-' : `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(1)}%`;
+  for (const [id, k] of [['stft1', 'stft_b1'], ['ltft1', 'ltft_b1'], ['stft2', 'stft_b2'], ['ltft2', 'ltft_b2']]) {
+    const v = num(d[k]), el = $(id); el.textContent = trim(v);
+    el.classList.toggle('st-caution', v != null && Math.abs(v) > 10);
+  }
+
+  const mods = (d.module_states && typeof d.module_states === 'object') ? d.module_states : {};
+  const keys = Object.keys(mods);
+  const ml = $('modules'); ml.textContent = '';
+  const down = keys.filter(k => !mods[k].online).length;
+  $('modules-count').textContent = keys.length ? (down ? `${down} of ${keys.length} not answering` : `all ${keys.length} answering`) : '';
+  if (!keys.length) { const p = document.createElement('p'); p.className = 'empty'; p.textContent = 'No module list from the truck yet.'; ml.appendChild(p); }
+  for (const k of keys) {
+    const row = document.createElement('div'); row.className = 'list-row';
+    const main = document.createElement('div'); main.className = 'main';
+    const b = document.createElement('b'); b.textContent = k;
+    const s = document.createElement('span'); s.textContent = mods[k].name || '';
+    main.append(b, s);
+    const p = document.createElement('span'); p.className = 'pill' + (mods[k].online ? '' : ' caution'); p.textContent = mods[k].online ? 'Answering' : 'Not answering';
+    row.append(main, p); ml.appendChild(row);
+  }
+
+  const fc = faults.length, odo = num(d.odometer) > 0 ? num(d.odometer) : null;
+  $('truck-sub').textContent = `${fc ? fc + ' fault code' + (fc === 1 ? '' : 's') : 'No fault codes'}` +
+    (down ? `, ${down} module${down === 1 ? '' : 's'} not answering` : '') +
+    (odo != null ? ` · ${Math.round(odo).toLocaleString()} mi on the odometer` : '');
+}
+
+function renderTrip() {
+  const n = (v, dp) => num(v) == null ? '-' : num(v).toFixed(dp);
+  $('trip-dist').textContent = n(d.trip_distance, 1);
+  $('trip-mpg').textContent = n(d.trip_mpg, 1);
+  $('trip-mpg-inst').textContent = num(d.trip_mpg_inst) != null ? `${n(d.trip_mpg_inst, 1)} mpg right now` : '';
+  $('trip-fuel').textContent = n(d.trip_fuel_used, 2);
+  const score = num(d.drive_score);
+  $('trip-score').textContent = score != null ? Math.round(score) : '-';
+  $('trip-sub').textContent = num(d.trip_distance) ? `${n(d.trip_distance, 1)} mi${num(d.trip_mpg) ? ` at ${n(d.trip_mpg, 1)} mpg` : ''}` : 'No miles yet this trip';
+  const pct = num(d.fuel_pct);
+  setValue($('tank-gal'), n(d.fuel_gal, 1), `gal · ${pct != null ? Math.round(pct) : '-'}%`);
+  $('tank-fill').style.width = Math.max(0, Math.min(100, pct || 0)) + '%';
+  $('tank-bar').classList.toggle('low', !!d.fuel_low);
+  $('tank-range').textContent = num(d.fuel_range) > 0 ? `About ${Math.round(num(d.fuel_range))} mi left${d.fuel_low ? '. Fuel is low.' : ''}` : '';
+  $('best-060').textContent = num(d.best_060) > 0 ? `${n(d.best_060, 2)} s` : 'No run yet';
+  $('best-qm').textContent = num(d.drag_best_et) ? `${n(d.drag_best_et, 2)} s` : 'No run yet';
+  $('best-qm-mph').textContent = num(d.drag_best_mph) ? `at ${Math.round(num(d.drag_best_mph))} mph` : '';
+  $('odometer').textContent = num(d.odometer) > 0 ? `${Math.round(num(d.odometer)).toLocaleString()} mi` : '-';
+}
+
+// Speed and rpm glide between polls; everything else changes on the poll.
+const TACH_MAX = 6200;
+for (let r = 0; r <= TACH_MAX; r += 500) {
+  const t = document.createElement('span');
+  t.className = r % 1000 ? '' : 'major';
+  t.style.left = (r / TACH_MAX * 100) + '%';
+  $('tach-ticks').appendChild(t);
+  if (!(r % 1000)) {
+    const n = document.createElement('span');
+    n.textContent = r ? (r / 1000) + 'k' : '0'; n.style.left = (r / TACH_MAX * 100) + '%';
+    $('tach-scale').appendChild(n);
+  }
+}
+$('tach-caution').style.left = (3800 / TACH_MAX * 100) + '%';
+$('tach-caution').style.width = (1200 / TACH_MAX * 100) + '%';
+$('tach-red').style.left = (5000 / TACH_MAX * 100) + '%';
+$('tach-red').style.right = '0';
+// Round tach: 0 rpm at the left end of the arc, TACH_MAX at the right, centre (150,150), radius 120.
+function dialPoint(rpm, rad) {
+  const a = Math.PI * (1 - Math.min(TACH_MAX, Math.max(0, rpm)) / TACH_MAX);
+  return [150 + rad * Math.cos(a), 150 - rad * Math.sin(a)];
+}
+function dialArc(from, to) {
+  const [x1, y1] = dialPoint(from, 120), [x2, y2] = dialPoint(to, 120);
+  return `M ${x1.toFixed(1)} ${y1.toFixed(1)} A 120 120 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+}
+$('dial-caution').setAttribute('d', dialArc(3800, 5000));
+$('dial-red').setAttribute('d', dialArc(5000, TACH_MAX));
+(function buildDialTicks() {
+  const NS = 'http://www.w3.org/2000/svg', g = $('dial-ticks');
+  for (let r = 0; r <= TACH_MAX; r += 500) {
+    const major = r % 1000 === 0, [x1, y1] = dialPoint(r, 104), [x2, y2] = dialPoint(r, major ? 90 : 96);
+    const l = document.createElementNS(NS, 'line');
+    l.setAttribute('class', 'd-tick' + (major ? ' major' : ''));
+    l.setAttribute('x1', x1.toFixed(1)); l.setAttribute('y1', y1.toFixed(1)); l.setAttribute('x2', x2.toFixed(1)); l.setAttribute('y2', y2.toFixed(1));
+    g.appendChild(l);
+    if (major) {
+      const [tx, ty] = dialPoint(r, 140), t = document.createElementNS(NS, 'text');
+      t.setAttribute('class', 'd-num'); t.setAttribute('x', tx.toFixed(1)); t.setAttribute('y', ty.toFixed(1));
+      t.textContent = String(r / 1000);
+      g.appendChild(t);
+    }
+  }
+})();
+function setTachStyle(t) {
+  document.body.classList.toggle('dial-tach', t === 'dial');
+  document.querySelectorAll('[data-tach-choice]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tachChoice === t ? 'true' : 'false'));
+  try { localStorage.setItem('archer_v2_tach', t); } catch (e) {}
+}
+document.querySelectorAll('[data-tach-choice]').forEach(b => b.addEventListener('click', () => setTachStyle(b.dataset.tachChoice)));
+function frame() {
+  if (d && !offline) {
+    shown.speed += (target.speed - shown.speed) * 0.15;
+    shown.rpm += (target.rpm - shown.rpm) * 0.15;
+  }
+  if (d) {
+    $('speed').textContent = Math.round(shown.speed);
+    const r = Math.round(shown.rpm / 10) * 10;
+    $('rpm').textContent = r.toLocaleString();
+    $('rpm').className = 'live-value' + (r > 5000 ? ' st-alarm' : r > 3800 ? ' st-caution' : '');
+    $('tach-fill').style.width = Math.min(100, r / TACH_MAX * 100) + '%';
+    const [nx1, ny1] = dialPoint(r, 86), [nx2, ny2] = dialPoint(r, 130);
+    $('dial-needle').setAttribute('x1', nx1.toFixed(1)); $('dial-needle').setAttribute('y1', ny1.toFixed(1));
+    $('dial-needle').setAttribute('x2', nx2.toFixed(1)); $('dial-needle').setAttribute('y2', ny2.toFixed(1));
+    $('dial-fill').setAttribute('d', r > 0 ? dialArc(0, r) : '');
+    $('dial-rpm').textContent = r.toLocaleString();
+    $('dial-rpm').setAttribute('class', $('rpm').className);
+    $('tach-dial').setAttribute('aria-label', 'Engine speed ' + r.toLocaleString() + ' rpm');
+  }
+  requestAnimationFrame(frame);
+}
+
+// ── Navigation ──
+// ── Trip history chart ──
+// Archer keeps one reading a second for the last hour (/sensor_history).
+// The chart shows the last 30 minutes of one reading, thinned to about 240
+// points so a phone can draw it, with the normal range shaded behind it.
+const HIST = {
+  speed:        {name: 'Speed', unit: 'mph', dp: 0},
+  coolant_temp: {name: 'Coolant', unit: '°F', dp: 0, normal: [160, 210]},
+  trans_temp:   {name: 'Trans temp', unit: '°F', dp: 0, normal: [150, 220]},
+  rpm:          {name: 'Engine', unit: 'rpm', dp: 0},
+  battery_v:    {name: 'Battery', unit: 'V', dp: 1, normal: [13, 14.8]},
+};
+let histKey = 'speed', histTimer = null;
+async function loadHistory() {
+  const mins = 30;
+  try {
+    const r = await fetch(`/sensor_history?sensor=${histKey}&minutes=${mins}`);
+    const j = await r.json();
+    drawHistory((j.data || []).map(p => num(p.value)).filter(v => v != null), j.data || [], mins);
+  } catch (e) { $('hist-sum').innerHTML = '<span>History is not available right now.</span>'; }
+  try {
+    const t = await (await fetch('/trip_stats')).json();
+    const bits = [];
+    if (num(t.trip_time_minutes) > 0) bits.push(`Time<b>${Math.round(num(t.trip_time_minutes))} min</b>`);
+    if (num(t.avg_speed_mph) > 0) bits.push(`Average<b>${Math.round(num(t.avg_speed_mph))} mph</b>`);
+    if (num(t.max_speed_mph) > 0) bits.push(`Top<b>${Math.round(num(t.max_speed_mph))} mph</b>`);
+    if (num(t.hard_braking_events) > 0) bits.push(`Hard stops<b>${Math.round(num(t.hard_braking_events))}</b>`);
+    $('trip-more').innerHTML = bits.map(b => `<span>${b}</span>`).join('');
+  } catch (e) {}
+}
+function drawHistory(vals, raw, mins) {
+  const H = HIST[histKey], svg = $('hist-svg');
+  if (vals.length < 2) { svg.innerHTML = ''; $('hist-sum').innerHTML = '<span>No history yet. It fills in while the engine runs.</span>'; return; }
+  const step = Math.max(1, Math.floor(vals.length / 240));
+  const pts = vals.filter((_, i) => i % step === 0);
+  let lo = Math.min(...pts), hi = Math.max(...pts);
+  if (H.normal) { lo = Math.min(lo, H.normal[0]); hi = Math.max(hi, H.normal[1]); }
+  if (histKey === 'speed' || histKey === 'rpm') lo = 0;
+  const pad = (hi - lo) * 0.08 || 1; lo -= histKey === 'speed' || histKey === 'rpm' ? 0 : pad; hi += pad;
+  const W = 1000, Hh = 220, top = 8, bot = 24;
+  const y = v => top + (1 - (v - lo) / (hi - lo)) * (Hh - top - bot);
+  const x = i => i / (pts.length - 1) * W;
+  let out = '';
+  for (let g = 0; g <= 3; g++) { const yy = top + g * (Hh - top - bot) / 3; out += `<line class="h-grid" x1="0" x2="${W}" y1="${yy}" y2="${yy}"/>`; }
+  if (H.normal) out += `<rect class="h-band" x="0" width="${W}" y="${y(H.normal[1])}" height="${y(H.normal[0]) - y(H.normal[1])}"/>`;
+  out += `<polyline class="h-line" points="${pts.map((v, i) => x(i).toFixed(1) + ',' + y(v).toFixed(1)).join(' ')}"/>`;
+  const first = raw[0] && raw[0].timestamp, last = raw[raw.length - 1] && raw[raw.length - 1].timestamp;
+  if (first) out += `<text class="h-axis" x="4" y="${Hh - 6}">${String(first).slice(0, 5)}</text>`;
+  if (last) out += `<text class="h-axis" x="${W - 4}" y="${Hh - 6}" text-anchor="end">${String(last).slice(0, 5)}</text>`;
+  svg.innerHTML = out;
+  svg.setAttribute('aria-label', `${H.name} over the last ${mins} minutes`);
+  const f = v => (H.dp ? v.toFixed(H.dp) : Math.round(v).toLocaleString());
+  const mn = Math.min(...vals), mx = Math.max(...vals), now = vals[vals.length - 1];
+  $('hist-sum').innerHTML = `<span>Now<b>${f(now)} ${H.unit}</b></span><span>Low<b>${f(mn)}</b></span><span>High<b>${f(mx)}</b></span>${H.normal ? `<span>Shaded: normal ${H.normal[0]} to ${H.normal[1]} ${H.unit}</span>` : ''}`;
+}
+document.querySelectorAll('#hist-pick button').forEach(b => b.onclick = () => {
+  histKey = b.dataset.h;
+  document.querySelectorAll('#hist-pick button').forEach(x => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
+  loadHistory();
+});
+
+function show(name) {
+  if (moving && LOCKED.includes(name)) { toast(`${lockedWord(name)} when you're stopped.`); return; }
+  screen = name;
+  document.querySelectorAll('.screen').forEach(s => { s.hidden = s.id !== 'screen-' + name; });
+  document.querySelectorAll('.nav button').forEach(b => {
+    if (b.dataset.screen === (TRUCK_SUBS.includes(name) ? 'truck' : name)) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  });
+  try { sessionStorage.setItem('archer_v2_screen', name); } catch (e) {}
+  const sub = TRUCK_SUBS.includes(name);
+  $('subnav').hidden = !sub;
+  if (sub) { truckSub = name; document.querySelectorAll('#subnav button').forEach(b => b.setAttribute('aria-pressed', b.dataset.sub === name ? 'true' : 'false')); }
+  if (name === 'music') pollSpotify();
+  if (name === 'map') mapOpen();
+  if (name === 'cams') renderCams();
+  if (name === 'build') renderBuild();
+  if (name === 'launch') renderLaunch();
+  clearInterval(histTimer);
+  if (name === 'trip') { loadHistory(); histTimer = setInterval(loadHistory, 30000); }
+  if (name === 'system') { loadCode(); loadLog(); renderReqLog(); }
+  render();
+}
+// The Truck tab reopens whichever of its seven screens was used last.
+const TRUCK_SUBS = ['truck', 'trip', 'build', 'cams', 'launch', 'show', 'system'];
+let truckSub = 'truck';
+document.querySelectorAll('.nav button').forEach(b => b.addEventListener('click', () => {
+  if (b.dataset.screen === 'truck' && moving) { toast('The Truck screens open when you\'re stopped.'); return; }
+  show(b.dataset.screen === 'truck' ? truckSub : b.dataset.screen);
+}));
+document.querySelectorAll('#subnav button').forEach(b => b.addEventListener('click', () => show(b.dataset.sub)));
+
+let toastTimer = null;
+function toast(text) {
+  const t = $('toast'); t.textContent = text; t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 3500);
+}
+
+// ── Screen colours (kept on this device) ──
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  document.querySelector('meta[name=theme-color]').content = t === 'day' ? '#ffffff' : '#000000';
+  document.querySelectorAll('[data-theme-choice]').forEach(b => b.setAttribute('aria-pressed', b.dataset.themeChoice === t ? 'true' : 'false'));
+  try { localStorage.setItem('archer_v2_theme', t); } catch (e) {}
+  if (typeof mapSetTiles === 'function') mapSetTiles();
+}
+document.querySelectorAll('[data-theme-choice]').forEach(b => b.addEventListener('click', () => setTheme(b.dataset.themeChoice)));
+
+// ── Settings sheet (parked only) ──
+function openSheet() {
+  if (moving) { toast('Settings open when you\'re stopped.'); return; }
+  $('sheet').hidden = false; $('btn-close-sheet').focus();
+}
+function closeSheet() { $('sheet').hidden = true; $('settings-btn').focus(); }
+$('settings-btn').addEventListener('click', openSheet);
+$('btn-close-sheet').addEventListener('click', closeSheet);
+$('sheet').addEventListener('click', e => { if (e.target === $('sheet')) closeSheet(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('sheet').hidden) closeSheet(); });
+$('btn-logout').addEventListener('click', async () => {
+  if (!confirm('Sign out of Archer on this screen?')) return;
+  try { await fetch('/logout', {method: 'POST', headers: csrfHeaders()}); } catch (e) {}
+  window.location.href = '/';
+});
+
+// ── Music (Spotify) ──
+let song = null;
+const mmss = ms => { const s = Math.max(0, Math.floor((ms || 0) / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+async function pollSpotify() {
+  try {
+    const r = await fetch('/spotify/status'); const s = await r.json();
+    song = s;
+    const on = !!s.connected;
+    $('music-on').hidden = !on; $('music-off').hidden = on;
+    $('btn-spotify-connect').hidden = on;
+    if (!on) { $('music-off-text').textContent = 'Spotify isn\'t connected.'; $('np-line').hidden = true; return; }
+    if (!s.track) {
+      $('track-title').textContent = 'Nothing playing';
+      $('track-artist').textContent = 'Start a song on your phone first.';
+      $('btn-play').textContent = 'Play'; $('np-line').hidden = true;
+      return;
+    }
+    $('track-title').textContent = s.track;
+    $('track-artist').textContent = [s.artist, s.album].filter(Boolean).join(' · ');
+    $('btn-play').textContent = s.playing ? 'Pause' : 'Play';
+    const pct = num(s.progress_pct) != null ? num(s.progress_pct) : (s.duration > 0 ? s.progress / s.duration * 100 : 0);
+    $('progress-fill').style.width = Math.max(0, Math.min(100, pct)) + '%';
+    $('progress-track').setAttribute('aria-valuenow', Math.round(pct));
+    $('t-cur').textContent = mmss(s.progress); $('t-dur').textContent = mmss(s.duration);
+    if (num(s.volume) != null && document.activeElement !== $('volume')) $('volume').value = s.volume;
+    const cover = $('cover');
+    if (typeof s.art === 'string' && /^https:\/\//.test(s.art)) {
+      let img = cover.querySelector('img');
+      if (!img) { cover.textContent = ''; img = document.createElement('img'); img.alt = ''; cover.appendChild(img); }
+      if (img.src !== s.art) img.src = s.art;
+    }
+    $('np-line').hidden = !s.playing;
+    $('np-line-text').textContent = [s.track, s.artist].filter(Boolean).join(' · ');
+  } catch (e) {
+    $('music-on').hidden = true; $('music-off').hidden = false;
+    $('music-off-text').textContent = 'Can\'t reach Spotify right now.';
+  }
+}
+async function spotify(path, body) {
+  try { await fetch('/spotify/' + path, {method: 'POST', headers: csrfHeaders(), body: body ? JSON.stringify(body) : undefined}); } catch (e) {}
+  setTimeout(pollSpotify, 500);
+}
+$('btn-play').addEventListener('click', () => spotify(song && song.playing ? 'pause' : 'play'));
+$('btn-next').addEventListener('click', () => spotify('next'));
+$('btn-prev').addEventListener('click', () => spotify('prev'));
+$('volume').addEventListener('change', e => spotify('volume', {volume: parseInt(e.target.value, 10)}));
+$('progress-track').addEventListener('click', e => {
+  if (!song || !song.duration) return;
+  const rect = e.currentTarget.getBoundingClientRect();
+  const pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+  spotify('seek', {position_ms: Math.round(pct * song.duration)});
+});
+$('btn-spotify-connect').addEventListener('click', async () => {
+  try { const r = await fetch('/spotify/login'); const s = await r.json(); if (s.redirect) window.location.href = s.redirect; } catch (e) {}
+});
+
+
+// ════════════════════════════════════════════════════════════
+// Added screens: map and navigation, cameras, build, launch,
+// show mode and voice. Same rules as above: server values go in
+// with textContent, nothing flashes, and state is never colour alone.
+// ════════════════════════════════════════════════════════════
+
+const haversine = (a, b, c, e) => { // metres
+  const R = 6371000, r = x => x * Math.PI / 180;
+  const dLa = r(c - a), dLo = r(e - b);
+  const h = Math.sin(dLa / 2) ** 2 + Math.cos(r(a)) * Math.cos(r(c)) * Math.sin(dLo / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+};
+const distWords = m => {
+  const mi = m / 1609.34;
+  if (mi < 0.1) return `${Math.max(50, Math.round(m * 3.28084 / 50) * 50)} ft`;
+  return `${mi < 10 ? mi.toFixed(1) : Math.round(mi)} mi`;
+};
+const cssVar = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const lockedWord = n => ({truck: 'Truck readings open', trip: 'Trip opens', map: 'The map opens', cams: 'Cameras open', build: 'The build list opens', launch: 'Launch opens', show: 'Show mode opens', system: 'System opens'}[n] || 'That opens');
+
+// ── Position: this screen's GPS first, the truck's GPS as a fallback ──
+const GPS_STALE_MS = 30000;
+const fix = {lat: null, lon: null, ts: 0, from: ''};
+function noteFix(lat, lon, from) {
+  if (typeof lat !== 'number' || typeof lon !== 'number' || !isFinite(lat) || !isFinite(lon) || (lat === 0 && lon === 0)) return;
+  // The truck's reading never overrides a fresh fix from this screen.
+  if (from === 'truck' && fix.from === 'screen' && Date.now() - fix.ts < GPS_STALE_MS) return;
+  fix.lat = lat; fix.lon = lon; fix.ts = Date.now(); fix.from = from;
+  tripProgress(); mapUpdateTruck();
+}
+const fixFresh = () => fix.ts > 0 && Date.now() - fix.ts < GPS_STALE_MS;
+let gpsWatch = null;
+function startGps() {
+  if (gpsWatch != null || !navigator.geolocation) return;
+  try { gpsWatch = navigator.geolocation.watchPosition(p => noteFix(p.coords.latitude, p.coords.longitude, 'screen'), () => {}, {enableHighAccuracy: true, maximumAge: 2000}); } catch (e) {}
+}
+
+// ── Trip: directions from Archer, kept on this screen for 12 hours ──
+const TRIP_KEY = 'archer_v2_trip', TRIP_KEEP_MS = 12 * 3600000;
+let trip = null; // {destination, steps, idx, route, destLat, destLon, totalMi, totalMin, savedAt}
+function saveTrip() { try { trip ? localStorage.setItem(TRIP_KEY, JSON.stringify(trip)) : localStorage.removeItem(TRIP_KEY); } catch (e) {} }
+function stepWords(s) {
+  if (!s) return '';
+  const road = s.instruction || '', mod = s.modifier || '';
+  switch (s.maneuver) {
+    case 'arrive': return `Arrive at ${trip ? trip.destination.split(',')[0] : 'your stop'}`;
+    case 'depart': return `Head ${mod}${road ? ' on ' + road : ''}`.trim();
+    case 'turn': return `Turn ${mod}${road ? ' onto ' + road : ''}`;
+    case 'merge': return `Merge ${mod}${road ? ' onto ' + road : ''}`;
+    case 'on ramp': return `Take the ramp${road ? ' onto ' + road : ''}`;
+    case 'off ramp': return `Take the exit${road ? ' onto ' + road : ''}`;
+    case 'fork': return `Keep ${mod}${road ? ' onto ' + road : ''}`;
+    case 'roundabout': case 'rotary': return 'Enter the roundabout';
+    case 'exit roundabout': case 'exit rotary': return `Exit${road ? ' onto ' + road : ''}`;
+    case 'end of road': return `At the end of the road, turn ${mod}${road ? ' onto ' + road : ''}`;
+    default: return road ? `Continue on ${road}` : 'Continue';
+  }
+}
+async function startTrip(dest) {
+  dest = String(dest || '').trim();
+  if (!dest) return 'Where to?';
+  let q = `/navigate?dest=${encodeURIComponent(dest)}`;
+  if (fixFresh()) q += `&lat=${fix.lat}&lon=${fix.lon}`;
+  let r;
+  try { r = await (await fetch(q)).json(); } catch (e) { return "Can't reach Archer for directions."; }
+  if (!r || r.error || !Array.isArray(r.steps) || !r.steps.length) return (r && typeof r.error === 'string') ? r.error : "Can't get directions right now.";
+  trip = {
+    destination: String(r.destination || dest), steps: r.steps, idx: r.steps.length > 1 ? 1 : 0,
+    route: Array.isArray(r.route) ? r.route : [], destLat: parseFloat(r.dest_lat), destLon: parseFloat(r.dest_lon),
+    totalMi: num(r.total_distance_mi), totalMin: num(r.total_duration_min), savedAt: Date.now(),
+  };
+  saveTrip(); startGps(); renderTrip2(); mapDrawRoute();
+  const first = trip.steps[trip.idx];
+  return `${trip.totalMi != null ? trip.totalMi + ' miles' : 'Directions'} to ${trip.destination.split(',')[0]}. ${stepWords(first)}.`;
+}
+function endTrip() { trip = null; saveTrip(); renderTrip2(); mapDrawRoute(); }
+function tripProgress() {
+  if (!trip || !fixFresh()) { renderTrip2(); return; }
+  // Passing within 30 m of the next turn moves on to the one after it.
+  while (trip.idx < trip.steps.length) {
+    const s = trip.steps[trip.idx];
+    if (!isFinite(s.lat) || haversine(fix.lat, fix.lon, s.lat, s.lon) > 30 || s.maneuver === 'arrive') break;
+    trip.idx++; saveTrip();
+  }
+  if (isFinite(trip.destLat) && haversine(fix.lat, fix.lon, trip.destLat, trip.destLon) < 40) {
+    toast(`You've arrived at ${trip.destination.split(',')[0]}.`); endTrip(); return;
+  }
+  renderTrip2(); mapDrawRoute();
+}
+function renderTrip2() {
+  const on = !!trip;
+  $('turn').hidden = !on; $('map-trip').hidden = !on;
+  if (!on) return;
+  const s = trip.steps[Math.min(trip.idx, trip.steps.length - 1)];
+  const far = fixFresh() && s && isFinite(s.lat) ? haversine(fix.lat, fix.lon, s.lat, s.lon) : null;
+  $('turn-dist').textContent = far != null ? `In ${distWords(far)}` : 'Next';
+  $('turn-what').textContent = stepWords(s);
+  $('turn-where').textContent = `To ${trip.destination.split(',')[0]}` + (fixFresh() ? '' : '. Waiting for GPS');
+  $('map-trip-text').textContent = `${trip.destination}${trip.totalMi != null ? `, ${trip.totalMi} mi` : ''}${trip.totalMin != null ? ` (about ${trip.totalMin} min)` : ''}`;
+  $('map-trip-next').textContent = `Next: ${stepWords(s)}${far != null ? ` in ${distWords(far)}` : ''}`;
+}
+$('btn-end-trip').addEventListener('click', () => { endTrip(); toast('Trip ended.'); });
+$('btn-end-trip-2').addEventListener('click', () => { endTrip(); toast('Trip ended.'); });
+$('trip-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const v = $('trip-dest').value; if (!v.trim()) return;
+  toast(`Looking up ${v.trim()}`);
+  const said = await startTrip(v);
+  toast(said); if (trip) $('trip-dest').value = '';
+});
+
+// ── The map: Leaflet and the offline Missouri tiles, both served by Archer ──
+let map = null, mapLayers = null, mapStarting = null, mapFollowOn = true, mapRouteKey = '', mapTileTheme = '';
+function mapNote(text, corner) {
+  const n = $('map-note'); n.hidden = !text; n.textContent = text || ''; n.classList.toggle('corner', !!corner);
+}
+function loadScript(src) {
+  return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error(src)); document.head.appendChild(s); });
+}
+function mapOpen() {
+  startGps();
+  if (map) { map.invalidateSize(); mapUpdateTruck(); mapDrawRoute(); return; }
+  if (mapStarting) return;
+  mapStarting = (async () => {
+    let st;
+    try { st = await (await fetch('/map/status')).json(); } catch (e) { mapNote("Can't reach Archer to load the map."); mapStarting = null; return; }
+    if (!st.libs) { mapNote('The map isn\'t set up on Archer yet. Run scripts/get_offline_map.sh on the Pi once with internet.'); mapStarting = null; return; }
+    try {
+      if (!document.querySelector('link[data-map-css]')) {
+        const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/map/lib/leaflet.css'; l.setAttribute('data-map-css', '1'); document.head.appendChild(l);
+      }
+      if (!window.L) await loadScript('/map/lib/leaflet.js');
+      if (st.map && !window.protomapsL) await loadScript('/map/lib/protomaps-leaflet.js');
+    } catch (e) { mapNote('The map code on Archer would not load. Run scripts/get_offline_map.sh again.'); mapStarting = null; return; }
+    map = L.map('map-canvas', {zoomControl: true, attributionControl: true, minZoom: 6, maxZoom: 17, maxBounds: [[34.5, -97.5], [42, -87.5]]});
+    mapLayers = {tiles: null, route: L.layerGroup().addTo(map), truck: null, next: null};
+    if (st.map) { mapSetTiles(); mapNote(''); }
+    else mapNote('The Missouri map file isn\'t on Archer yet, so only the truck and the route show.', true);
+    map.on('dragstart', () => { mapFollowOn = false; $('map-center').hidden = false; });
+    if (fix.ts) map.setView([fix.lat, fix.lon], 14); else map.fitBounds([[35.99, -95.78], [40.62, -89.09]]);
+    mapStarting = null; mapUpdateTruck(); mapDrawRoute();
+  })();
+}
+function mapSetTiles() {
+  if (!map || !window.protomapsL) return;
+  const want = document.documentElement.dataset.theme === 'day' ? 'light' : 'dark';
+  if (want === mapTileTheme) return;
+  if (mapLayers.tiles) map.removeLayer(mapLayers.tiles);
+  mapLayers.tiles = protomapsL.leafletLayer({url: '/map/missouri.pmtiles', flavor: want, lang: 'en', attribution: '© OpenStreetMap contributors, Protomaps'}).addTo(map);
+  mapTileTheme = want;
+}
+function mapUpdateTruck() {
+  const g = $('map-gps'), fresh = fixFresh();
+  if (!fix.ts) { g.textContent = 'Waiting for a GPS fix.'; g.classList.remove('stale'); }
+  else if (fresh) { g.textContent = fix.from === 'truck' ? 'Position from the truck\'s GPS.' : 'GPS fix is current.'; g.classList.remove('stale'); }
+  else { g.textContent = `GPS signal lost. The truck shows where it was at ${fmtTime(new Date(fix.ts))}.`; g.classList.add('stale'); }
+  if (!map || !fix.ts) return;
+  const ll = [fix.lat, fix.lon];
+  // Lost signal: the dot goes hollow, so the change is shape, not only colour.
+  const style = {radius: 9, weight: 3, color: cssVar('--text'), fillColor: cssVar('--text'), fillOpacity: fresh ? 1 : 0};
+  if (!mapLayers.truck) mapLayers.truck = L.circleMarker(ll, style).addTo(map);
+  else mapLayers.truck.setLatLng(ll).setStyle(style);
+  if (mapFollowOn && screen === 'map') map.panTo(ll, {animate: false});
+}
+function mapDrawRoute() {
+  if (!map) return;
+  const line = trip ? trip.route : [];
+  const key = trip ? trip.destination + '|' + line.length : '';
+  if (key !== mapRouteKey) {
+    mapRouteKey = key; mapLayers.route.clearLayers(); mapLayers.next = null;
+    if (line.length > 1) L.polyline(line, {color: cssVar('--cold'), weight: 6, opacity: 0.9}).addTo(mapLayers.route);
+    if (trip && isFinite(trip.destLat)) L.circleMarker([trip.destLat, trip.destLon], {radius: 8, weight: 3, color: cssVar('--ground'), fillColor: cssVar('--cold'), fillOpacity: 1}).addTo(mapLayers.route);
+  }
+  const s = trip && trip.steps[trip.idx];
+  if (s && isFinite(s.lat)) {
+    if (!mapLayers.next) mapLayers.next = L.circleMarker([s.lat, s.lon], {radius: 6, weight: 3, color: cssVar('--cold'), fillColor: cssVar('--ground'), fillOpacity: 1}).addTo(mapLayers.route);
+    else mapLayers.next.setLatLng([s.lat, s.lon]);
+  }
+}
+$('map-center').addEventListener('click', () => {
+  mapFollowOn = true; $('map-center').hidden = true;
+  if (map && fix.ts) map.setView([fix.lat, fix.lon], Math.max(map.getZoom(), 13));
+});
+
+// ── Cameras: a live feed when Archer has one, otherwise a sample clip ──
+const SAMPLE_CAM = {front: '../static/cam_sample_front.gif', rear: '../static/cam_sample_rear.gif', cab: '../static/cam_sample_front.gif'};
+const camUrlOk = u => typeof u === 'string' && (/^https?:\/\//.test(u) || /^\/[^/]/.test(u));
+function renderCams() {
+  const cams = (d && d.cameras) || {};
+  let live = 0;
+  document.querySelectorAll('.cam[data-cam]').forEach(card => {
+    const id = card.dataset.cam, c = cams[id] || {};
+    const isLive = c.status === 'online' && camUrlOk(c.url);
+    if (isLive) live++;
+    const src = isLive ? c.url : SAMPLE_CAM[id];
+    const view = card.querySelector('.cam-view');
+    let img = view.querySelector('img');
+    if (!img) { img = document.createElement('img'); img.alt = ''; view.appendChild(img); }
+    if (img.getAttribute('src') !== src) img.src = src;
+    img.alt = isLive ? `${card.querySelector('.name').textContent} camera, live` : `Sample clip of a road, not a real camera`;
+    card.dataset.live = isLive ? '1' : '0';
+    const pill = card.querySelector('.pill');
+    pill.textContent = isLive ? 'Live' : 'Sample, not live';
+    pill.className = 'pill' + (isLive ? '' : ' caution');
+    card.querySelector('.cam-note').textContent = isLive ? '' : 'No camera connected here. This clip is a stand-in so you can see the layout.';
+  });
+  $('cams-sub').textContent = live
+    ? `${live} camera${live === 1 ? '' : 's'} live. The rest play a sample clip.`
+    : 'No cameras are connected yet, so the views below play a sample clip.';
+}
+document.querySelectorAll('.cam[data-cam]').forEach(card => {
+  card.querySelector('[data-act=full]').addEventListener('click', () => {
+    const v = card.querySelector('.cam-view');
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    else if (v.requestFullscreen) v.requestFullscreen().catch(() => toast('This screen can\'t go full screen.'));
+    else toast('This screen can\'t go full screen.');
+  });
+  card.querySelector('[data-act=snap]').addEventListener('click', () => {
+    const img = card.querySelector('.cam-view img');
+    if (!img || !img.naturalWidth) { toast('No picture to save yet.'); return; }
+    try {
+      const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
+      c.getContext('2d').drawImage(img, 0, 0);
+      c.toBlob(b => {
+        if (!b) { toast('Couldn\'t save that picture.'); return; }
+        const a = document.createElement('a'); a.href = URL.createObjectURL(b);
+        a.download = `archer_${card.dataset.cam}_${card.dataset.live === '1' ? '' : 'sample_'}${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}.png`;
+        document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+        toast(card.dataset.live === '1' ? 'Picture saved.' : 'Saved a frame of the sample clip.');
+      }, 'image/png');
+    } catch (e) { toast('This camera doesn\'t allow saving pictures.'); }
+  });
+});
+
+// ── Build list ──
+const PART_STEPS = ['ordered', 'on_hand', 'installed_truck', 'installed_engine'];
+const PART_WORD = {ordered: 'Ordered', on_hand: 'On hand', installed_truck: 'In truck', installed_engine: 'On engine'};
+const PHASE_WORD = {1: 'Phase 1: stock LQ4 6.0L', 2: 'Phase 2: LSA supercharged', 3: 'Phase 3: built motor'};
+let buildKey = '', removeArmed = null, removeTimer = null;
+function renderBuild(parts) {
+  parts = Array.isArray(parts) ? parts : (d && Array.isArray(d.build_parts) ? d.build_parts : null);
+  const p = d && d.build_power;
+  if (p) {
+    setValue($('bld-crank'), num(p.crank_hp) != null ? String(Math.round(p.crank_hp)) : '-', 'hp');
+    $('bld-crank-tq').textContent = num(p.crank_tq) != null ? `${Math.round(p.crank_tq)} lb-ft` : '';
+    setValue($('bld-wheel'), num(p.wheel_hp) != null ? String(Math.round(p.wheel_hp)) : '-', 'hp');
+    $('bld-wheel-tq').textContent = num(p.wheel_tq) != null ? `${Math.round(p.wheel_tq)} lb-ft, estimated` : '';
+  }
+  $('bld-phase').textContent = d && PHASE_WORD[d.build_phase] ? PHASE_WORD[d.build_phase] : '';
+  if (!parts) return;
+  const done = parts.filter(x => x.status === 'installed_engine' || x.status === 'installed_truck').length;
+  setValue($('bld-pct'), parts.length ? String(Math.round(done / parts.length * 100)) : '-', parts.length ? '%' : '');
+  $('bld-left').textContent = parts.length ? (done === parts.length ? 'All installed' : `${parts.length - done} to install`) : '';
+  $('bld-count').textContent = String(parts.length);
+  $('build-sub').textContent = parts.length ? `${done} of ${parts.length} parts installed.` : 'Nothing on the build list yet.';
+  // Rebuilt only when the list changes, so a tap that spans a poll isn't lost.
+  const key = JSON.stringify(parts.map(x => [x.id, x.name, x.part_number, x.status, x.hp_gain, x.tq_gain]));
+  if (key === buildKey) return;
+  buildKey = key;
+  const list = $('bld-list'); list.textContent = '';
+  if (!parts.length) { const e = document.createElement('p'); e.className = 'empty'; e.textContent = 'No parts yet.'; list.appendChild(e); return; }
+  ['installed_engine', 'installed_truck', 'on_hand', 'ordered'].forEach(st => {
+    const grp = parts.filter(x => x.status === st);
+    if (!grp.length) return;
+    const h = document.createElement('div'); h.className = 'build-group'; h.textContent = `${PART_WORD[st]} (${grp.length})`; list.appendChild(h);
+    grp.forEach(x => {
+      const row = document.createElement('div'); row.className = 'part';
+      const main = document.createElement('div'); main.className = 'main';
+      const b = document.createElement('b'); b.textContent = x.name || 'Unnamed part';
+      const s = document.createElement('span');
+      const gain = num(x.hp_gain) > 0 ? `+${x.hp_gain} hp, +${num(x.tq_gain) || 0} lb-ft` : 'No power gain';
+      s.textContent = [x.part_number, gain].filter(Boolean).join(' · ');
+      main.append(b, s);
+      const stBtn = document.createElement('button'); stBtn.type = 'button'; stBtn.className = 'btn';
+      stBtn.textContent = PART_WORD[x.status] || 'Status';
+      stBtn.setAttribute('aria-label', `${x.name}: ${PART_WORD[x.status] || x.status}. Tap to mark ${PART_WORD[PART_STEPS[(PART_STEPS.indexOf(x.status) + 1) % PART_STEPS.length]]}`);
+      stBtn.addEventListener('click', () => buildPost('/build/part/update', {id: x.id, status: PART_STEPS[(PART_STEPS.indexOf(x.status) + 1) % PART_STEPS.length]}));
+      const rm = document.createElement('button'); rm.type = 'button'; rm.className = 'btn danger'; rm.textContent = 'Remove';
+      rm.addEventListener('click', () => {
+        // Two taps: the first asks, the second removes.
+        if (removeArmed !== x.id) {
+          removeArmed = x.id; rm.textContent = 'Tap again to remove';
+          clearTimeout(removeTimer); removeTimer = setTimeout(() => { removeArmed = null; rm.textContent = 'Remove'; }, 4000);
+          return;
+        }
+        removeArmed = null; buildPost('/build/part/remove', {id: x.id});
+      });
+      row.append(main, stBtn, rm); list.appendChild(row);
+    });
+  });
+}
+async function buildPost(path, body) {
+  try {
+    const r = await fetch(path, {method: 'POST', headers: csrfHeaders(), body: JSON.stringify(body)});
+    const j = await r.json();
+    if (!r.ok || j.error) { toast(typeof j.error === 'string' ? j.error : 'Archer didn\'t save that.'); return false; }
+    if (Array.isArray(j.parts)) renderBuild(j.parts);
+    return true;
+  } catch (e) { toast('Can\'t reach Archer.'); return false; }
+}
+$('bld-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const name = $('bld-name').value.trim();
+  if (!name) { $('bld-msg').textContent = 'Give the part a name.'; return; }
+  const ok = await buildPost('/build/part/add', {
+    name, part_number: $('bld-pn').value.trim(), description: '', category: 'other', cost: 0,
+    status: $('bld-status').value, hp_gain: parseFloat($('bld-hp').value) || 0, tq_gain: parseFloat($('bld-tq').value) || 0,
+  });
+  if (ok) { $('bld-msg').textContent = `Added ${name}.`; $('bld-form').reset(); }
+});
+
+// ── Launch (drag timer) ──
+const STAGE_WORD = {idle: 'Not staged', staged: 'Staged', launch: 'Launching', running: 'Timing the run', done: 'Run finished'};
+function renderLaunch() {
+  if (!d) return;
+  const stg = d.drag_stage || 'idle';
+  $('launch-stage').textContent = STAGE_WORD[stg] || 'Not staged';
+  const btn = $('launch-btn');
+  btn.disabled = stg === 'running' || stg === 'launch';
+  btn.textContent = stg === 'staged' ? 'Launch' : btn.disabled ? 'Timing' : 'Stage';
+  $('launch-help').textContent = stg === 'staged' ? 'Launch starts the clock. Go when it\'s clear.' : 'Stage when you\'re lined up, then launch.';
+  $('lc-best-et').textContent = num(d.drag_best_et) ? `${num(d.drag_best_et).toFixed(2)} s` : '-';
+  $('lc-best-mph').textContent = num(d.drag_best_mph) ? `${Math.round(d.drag_best_mph)} mph` : '-';
+  $('lc-best-060').textContent = num(d.best_060) > 0 ? `${num(d.best_060).toFixed(2)} s` : '-';
+  const run = d.drag_last_run, body = $('lc-splits');
+  const key = JSON.stringify(run || null);
+  if (body.dataset.key === key) return;
+  body.dataset.key = key; body.textContent = '';
+  $('lc-last-date').textContent = run && run.date ? String(run.date) : '';
+  if (!run) { const tr = document.createElement('tr'), td = document.createElement('td'); td.className = 'empty'; td.textContent = 'No runs yet.'; tr.appendChild(td); body.appendChild(tr); return; }
+  const sp = run.splits || {};
+  [['60ft', '60 ft'], ['330ft', '330 ft'], ['660ft', 'Eighth mile'], ['1000ft', '1,000 ft'], ['1320ft', 'Quarter mile']].forEach(([k, label]) => {
+    if (num(sp[k]) == null) return;
+    const tr = document.createElement('tr'), a = document.createElement('td'), b = document.createElement('td');
+    a.textContent = label; b.className = 'num'; b.textContent = `${num(sp[k]).toFixed(2)} s`; tr.append(a, b); body.appendChild(tr);
+  });
+  const tr = document.createElement('tr'), a = document.createElement('td'), b = document.createElement('td');
+  a.textContent = 'Time and trap speed'; b.className = 'num';
+  b.textContent = `${num(run.et) != null ? num(run.et).toFixed(2) + ' s' : '-'} at ${num(run.mph) != null ? Math.round(run.mph) + ' mph' : '-'}`;
+  tr.append(a, b); body.appendChild(tr);
+}
+$('launch-btn').addEventListener('click', async () => {
+  const staged = d && d.drag_stage === 'staged';
+  try {
+    const r = await fetch(staged ? '/drag/launch' : '/drag/stage', {method: 'POST', headers: csrfHeaders()});
+    const j = await r.json();
+    if (d) d.drag_stage = j.stage || d.drag_stage;
+    if (staged) toast(typeof j.msg === 'string' ? j.msg : 'Launched.');
+  } catch (e) { toast('Can\'t reach Archer.'); }
+  renderLaunch();
+});
+
+// ── Show mode ──
+document.querySelectorAll('#show-grid button').forEach(b => b.addEventListener('click', async () => {
+  document.querySelectorAll('#show-grid button').forEach(x => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
+  $('show-msg').textContent = `${b.textContent} mode on.`;
+  try {
+    const r = await fetch('/voice_command', {method: 'POST', headers: csrfHeaders(), body: JSON.stringify({command: b.dataset.mode.toLowerCase()})});
+    const j = await r.json();
+    if (typeof j.response === 'string' && j.response) $('show-msg').textContent = j.response;
+  } catch (e) { $('show-msg').textContent = 'Can\'t reach Archer.'; }
+}));
+
+// ── Voice ──
+const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, listening = false;
+function speak(text) {
+  if (!window.speechSynthesis || !text) return;
+  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.rate = 1.05; speechSynthesis.speak(u); } catch (e) {}
+}
+function openVoice(listen) {
+  $('voice').hidden = false; $('voice-reply').textContent = '';
+  if (listen && Rec) startListening(); else $('voice-input').focus();
+}
+function closeVoice() { stopListening(); $('voice').hidden = true; $('voice-btn').focus(); }
+function startListening() {
+  if (!Rec) return;
+  if (!rec) {
+    rec = new Rec(); rec.lang = 'en-US'; rec.interimResults = false; rec.maxAlternatives = 1;
+    rec.onresult = e => { const t = e.results[0][0].transcript; $('voice-input').value = t; runCommand(t); };
+    rec.onend = () => { listening = false; $('voice-mic').textContent = 'Speak'; $('voice-mic').classList.remove('listening'); };
+    rec.onerror = () => { $('voice-reply').textContent = 'Didn\'t catch that. Try again or type it.'; };
+  }
+  try { rec.start(); listening = true; $('voice-mic').textContent = 'Listening, tap to stop'; $('voice-mic').classList.add('listening'); } catch (e) {}
+}
+function stopListening() { if (rec && listening) { try { rec.stop(); } catch (e) {} } }
+function answer(text) { $('voice-reply').textContent = text; speak(text); }
+
+const SCREEN_WORDS = {drive: 'drive', dash: 'drive', map: 'map', music: 'music', camera: 'cams', cameras: 'cams', cams: 'cams', truck: 'truck', health: 'truck', trip: 'trip', build: 'build', launch: 'launch', show: 'show', system: 'system', log: 'system', logs: 'system'};
+async function runCommand(raw) {
+  const cmd = String(raw || '').trim().toLowerCase().replace(/[.!?]+$/, '');
+  if (!cmd) return;
+  $('voice-input').value = '';
+  let m = cmd.match(/^(?:directions to|navigate to|take me to|get me to|route to|go to)\s+(.+)/);
+  if (m) { answer(`Looking up ${m[1]}.`); answer(await startTrip(m[1])); return; }
+  if (/^(stop|end|cancel) (nav|navigation|trip|directions)$/.test(cmd)) { if (trip) { endTrip(); answer('Trip ended.'); } else answer('There\'s no trip running.'); return; }
+  m = cmd.match(/^(?:show|open)(?: the| me)? (\w+)/);
+  if (m && SCREEN_WORDS[m[1]]) {
+    const n = SCREEN_WORDS[m[1]];
+    if (moving && LOCKED.includes(n)) { answer(`${lockedWord(n)} when you're stopped.`); return; }
+    show(n); answer('Done.'); return;
+  }
+  if (/^(play|resume)( music)?$/.test(cmd)) { spotify('play'); answer('Playing.'); return; }
+  if (/^(pause|stop)( music)?$/.test(cmd)) { spotify('pause'); answer('Paused.'); return; }
+  if (/^(next|skip)( song| track)?$/.test(cmd)) { spotify('next'); answer('Next song.'); return; }
+  if (/^(previous|last|back)( song| track)?$/.test(cmd)) { spotify('prev'); answer('Previous song.'); return; }
+  if (/^volume (up|down)$/.test(cmd)) {
+    const v = Math.max(0, Math.min(100, (parseInt($('volume').value, 10) || 50) + (cmd.endsWith('up') ? 15 : -15)));
+    $('volume').value = v; spotify('volume', {volume: v}); answer(`Volume ${v}.`); return;
+  }
+  if (/^(status|how'?s the truck|how is the truck)/.test(cmd)) {
+    const settled = engineSettled(target.rpm);
+    const worst = DRIVE_VITALS.concat('oilTemp').map(k => ({k, j: judge(k, settled)})).filter(x => RANK[x.j.state]).sort((a, b) => RANK[b.j.state] - RANK[a.j.state])[0];
+    if (offline) answer('Archer isn\'t getting data from the truck right now.');
+    else if (worst) answer(worst.j.alert || `${READINGS[worst.k].name} is ${worst.j.word.toLowerCase()}.`);
+    else answer(`Everything is normal. Coolant ${value.coolant != null ? Math.round(value.coolant) + ' degrees' : 'has no reading'}, battery ${value.battery != null ? value.battery.toFixed(1) + ' volts' : 'has no reading'}.`);
+    return;
+  }
+  // Anything else goes to Archer on the Pi.
+  $('voice-reply').textContent = 'Asking Archer';
+  try {
+    const r = await fetch('/voice_command', {method: 'POST', headers: csrfHeaders(), body: JSON.stringify({command: cmd})});
+    const j = await r.json();
+    answer(typeof j.response === 'string' && j.response ? j.response : 'Archer had nothing to say to that.');
+  } catch (e) { answer('Can\'t reach Archer.'); }
+}
+$('voice-btn').addEventListener('click', () => ($('voice').hidden ? openVoice(true) : closeVoice()));
+$('voice-close').addEventListener('click', closeVoice);
+$('voice-mic').addEventListener('click', () => (listening ? stopListening() : startListening()));
+if (!Rec) { $('voice-mic').hidden = true; }
+$('voice-form').addEventListener('submit', e => { e.preventDefault(); runCommand($('voice-input').value); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('voice').hidden) closeVoice(); });
+
+// Pick a saved trip back up after a reload.
+try {
+  const t = JSON.parse(localStorage.getItem(TRIP_KEY) || 'null');
+  if (t && Array.isArray(t.steps) && t.steps.length && Date.now() - (t.savedAt || 0) < TRIP_KEEP_MS) { trip = t; startGps(); }
+} catch (e) {}
+renderTrip2();
+
+// ── Clock ──
+// ── Passenger requests ──
+// Requests come from passenger phones through /tier_notifications. One shows at
+// a time, read aloud once. Later hides it for 2 minutes; unanswered, it hides
+// itself after a minute and comes back after 2. Text from phones goes in as text.
+let reqQueue = [], reqNow = null, reqHideTimer = null;
+const reqSnooze = {}, reqSpoken = new Set(), reqLog = [];
+async function pollRequests() {
+  let list;
+  try {
+    const r = await fetch('/tier_notifications', {cache: 'no-store'});
+    if (!r.ok) return;
+    list = ((await r.json()).notifications || []).filter(n => n && n.status === 'pending' && n.id);
+  } catch (e) { return; }
+  const now = Date.now();
+  reqQueue = list.filter(n => !(reqSnooze[n.id] > now));
+  if (reqNow && !reqQueue.some(n => n.id === reqNow.id)) hideRequest();
+  if (!reqNow && reqQueue.length) showRequest(reqQueue[0]);
+  renderReqMore();
+}
+function renderReqMore() {
+  const more = reqNow ? reqQueue.filter(n => n.id !== reqNow.id).length : 0;
+  $('req-more').textContent = more ? `${more} more waiting` : '';
+}
+function showRequest(n) {
+  reqNow = n;
+  $('req-from').textContent = `${n.from || 'Passenger'} asks`;
+  $('req-msg').textContent = String(n.message || '');
+  $('request').hidden = false;
+  renderReqMore();
+  if (!reqSpoken.has(n.id)) { reqSpoken.add(n.id); speak(`${n.from || 'Passenger'} asks: ${n.message || ''}`); }
+  clearTimeout(reqHideTimer);
+  reqHideTimer = setTimeout(() => { if (reqNow && reqNow.id === n.id) laterRequest(); }, 60000);
+}
+function hideRequest() { reqNow = null; $('request').hidden = true; clearTimeout(reqHideTimer); }
+function laterRequest() {
+  if (!reqNow) return;
+  reqSnooze[reqNow.id] = Date.now() + 120000;
+  hideRequest();
+  const next = reqQueue.find(n => !(reqSnooze[n.id] > Date.now()));
+  if (next) showRequest(next);
+}
+async function answerRequest(response) {
+  if (!reqNow) return;
+  const n = reqNow;
+  try {
+    const r = await fetch('/tier_respond', {method: 'POST', headers: csrfHeaders(), body: JSON.stringify({id: n.id, response, action: n.message || ''})});
+    if (r.status === 403) { toast('Only the owner\'s phone can answer requests.'); return; }
+    if (!r.ok) throw new Error(r.status);
+  } catch (e) { toast('Couldn\'t send that. Try again.'); return; }
+  reqLog.unshift({from: n.from || 'Passenger', msg: String(n.message || ''), status: response, at: new Date()});
+  if (reqLog.length > 10) reqLog.pop();
+  reqQueue = reqQueue.filter(q => q.id !== n.id);
+  hideRequest();
+  toast(response === 'approved' ? 'Approved.' : 'Denied.');
+  if (screen === 'system') renderReqLog();
+  if (reqQueue.length) showRequest(reqQueue[0]);
+}
+$('req-approve').addEventListener('click', () => answerRequest('approved'));
+$('req-deny').addEventListener('click', () => answerRequest('denied'));
+$('req-later').addEventListener('click', laterRequest);
+function renderReqLog() {
+  const box = $('req-log'); box.textContent = '';
+  if (!reqLog.length) { const p = document.createElement('p'); p.className = 'page-sub'; p.textContent = 'No requests answered yet.'; box.appendChild(p); return; }
+  reqLog.forEach(r => {
+    const row = document.createElement('div'); row.className = 'list-row';
+    const main = document.createElement('div'); main.className = 'main';
+    const b = document.createElement('b'); b.textContent = r.msg;
+    const sp = document.createElement('span'); sp.textContent = `${r.from}, ${fmtTime(r.at)}`;
+    main.append(b, sp);
+    const tag = document.createElement('span');
+    tag.className = 'tag ' + (r.status === 'approved' ? 'st-good' : 'st-caution');
+    tag.textContent = r.status === 'approved' ? 'Approved' : 'Denied';
+    row.append(main, tag); box.appendChild(row);
+  });
+}
+
+// ── System: sign-in code, invites, devices ──
+function ownerOnly(box) { box.textContent = 'Only the owner\'s phone can see this.'; }
+async function loadCode() {
+  let j;
+  try {
+    const r = await fetch('/sign_in_code/status', {cache: 'no-store'});
+    if (r.status === 403) { ownerOnly($('code-status')); $('dev-list').textContent = ''; ownerOnly($('dev-list')); return; }
+    j = await r.json();
+  } catch (e) { $('code-status').textContent = 'Couldn\'t reach Archer.'; return; }
+  if (!j || !j.success) return;
+  const code = $('code-now');
+  code.textContent = j.enabled && j.code ? String(j.code) : '------';
+  code.classList.toggle('off', !j.enabled);
+  $('code-status').textContent = j.enabled ? 'On. Anyone with this code can sign in.' : 'Off. Nobody can sign in with a code.';
+  $('code-toggle').textContent = j.enabled ? 'Turn off' : 'Turn on';
+  $('code-toggle').setAttribute('aria-pressed', j.enabled ? 'true' : 'false');
+  $('code-auto').hidden = !j.auto_on;
+  const devs = Array.isArray(j.devices) ? j.devices : [];
+  $('dev-count').textContent = devs.length === 1 ? '1 device' : `${devs.length} devices`;
+  const list = $('dev-list'); list.textContent = '';
+  if (!devs.length) { const p = document.createElement('p'); p.className = 'page-sub'; p.textContent = 'No devices yet.'; list.appendChild(p); }
+  devs.forEach(dev => {
+    const row = document.createElement('div'); row.className = 'list-row';
+    const main = document.createElement('div'); main.className = 'main';
+    const b = document.createElement('b'); b.textContent = String(dev.name || 'Unnamed');
+    const sp = document.createElement('span');
+    const seen = dev.last_seen && dev.last_seen !== 'Never' ? `last seen ${String(dev.last_seen).split(' ')[0]}` : 'not seen yet';
+    sp.textContent = `Added ${String(dev.registered_at || '').split(' ')[0] || 'at an unknown date'}, ${seen}`;
+    main.append(b, sp);
+    const t = document.createElement('span'); t.className = 'tag'; t.textContent = `Tier ${Number(dev.tier) || '?'}`;
+    row.append(main, t); list.appendChild(row);
+  });
+}
+async function sysPost(path, body) {
+  try {
+    const r = await fetch(path, {method: 'POST', headers: csrfHeaders(), body: JSON.stringify(body || {})});
+    if (r.status === 403) { toast('Only the owner\'s phone can do that.'); return null; }
+    if (r.status === 429) { toast('Too many tries. Wait a minute.'); return null; }
+    return await r.json();
+  } catch (e) { toast('Couldn\'t reach Archer.'); return null; }
+}
+$('code-toggle').addEventListener('click', async () => { if (await sysPost('/sign_in_code/toggle')) loadCode(); });
+$('code-new').addEventListener('click', async () => { const j = await sysPost('/sign_in_code/refresh'); if (j && j.success) { toast('New code made.'); loadCode(); } });
+$('inv-make').addEventListener('click', async () => {
+  const j = await sysPost('/generate_code', {name: 'Guest', tier: parseInt($('inv-tier').value, 10)});
+  if (j && j.success) { $('inv-code').textContent = String(j.code); $('inv-code').hidden = false; }
+  else if (j) toast('Couldn\'t make a code.');
+});
+
+// ── System: Archer's log ──
+let logRaw = [], logFilter = 'all';
+const LOG_WORD = {error: 'Error', critical: 'Error', warn: 'Warning', warning: 'Warning', info: 'Info', debug: 'Debug'};
+const LOG_TONE = {error: 'st-alarm', critical: 'st-alarm', warn: 'st-caution', warning: 'st-caution'};
+async function loadLog() {
+  try {
+    const r = await fetch('/logs', {cache: 'no-store'});
+    if (r.status === 403) { logRaw = []; $('log-out').textContent = ''; ownerOnly($('log-out')); $('log-count').textContent = ''; return; }
+    if (!r.ok) throw new Error(r.status);
+    const j = await r.json();
+    logRaw = Array.isArray(j.logs) ? j.logs : [];
+    $('log-count').textContent = `last ${logRaw.length}`;
+  } catch (e) { logRaw = []; $('log-out').textContent = 'Couldn\'t load the log.'; return; }
+  renderLog();
+}
+function renderLog() {
+  const term = $('log-search').value.trim().toLowerCase();
+  const out = $('log-out'); out.textContent = '';
+  const rows = logRaw.filter(e => {
+    const l = String(e.level || '').toLowerCase();
+    const okLevel = logFilter === 'all' || (logFilter === 'error' && (l === 'error' || l === 'critical'))
+      || (logFilter === 'warn' && (l === 'warn' || l === 'warning')) || (logFilter === 'info' && l === 'info');
+    return okLevel && (!term || String(e.message || '').toLowerCase().includes(term));
+  });
+  if (!rows.length) { out.textContent = logRaw.length ? 'Nothing matches.' : 'The log is empty.'; return; }
+  rows.forEach(e => {
+    const l = String(e.level || '').toLowerCase();
+    const row = document.createElement('div'); row.className = 'log-row';
+    const t = document.createElement('time'); t.textContent = e.ts ? String(e.ts).split('T').pop().split('.')[0] : '';
+    const lv = document.createElement('span'); lv.className = 'lvl ' + (LOG_TONE[l] || ''); lv.textContent = LOG_WORD[l] || l || '';
+    const m = document.createElement('span'); m.className = 'msg'; m.textContent = String(e.message || '');
+    row.append(t, lv, m); out.appendChild(row);
+  });
+  out.scrollTop = out.scrollHeight;
+}
+$('log-filter').querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+  logFilter = b.dataset.f;
+  $('log-filter').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
+  renderLog();
+}));
+$('log-search').addEventListener('input', renderLog);
+$('log-refresh').addEventListener('click', loadLog);
+$('log-download').addEventListener('click', () => {
+  const text = logRaw.map(e => `[${e.ts || ''}] [${String(e.level || '').toUpperCase()}] ${e.message || ''}`).join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], {type: 'text/plain'}));
+  a.download = 'archer-log.txt'; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+
+function tickClock() { $('clock').textContent = fmtTime(new Date()); if (offline) renderLink(); }
+
+// ── Start ──
+let savedTheme = 'dark';
+try { savedTheme = localStorage.getItem('archer_v2_theme') || 'dark'; } catch (e) {}
+setTheme(['dark', 'day', 'night', 'red'].includes(savedTheme) ? savedTheme : 'dark');
+let savedTach = 'bar';
+try { savedTach = localStorage.getItem('archer_v2_tach') || 'bar'; } catch (e) {}
+setTachStyle(savedTach === 'dial' ? 'dial' : 'bar');
+let savedScreen = 'drive';
+try { savedScreen = sessionStorage.getItem('archer_v2_screen') || 'drive'; } catch (e) {}
+DRIVE_VITALS.forEach(vitalNode); vitalNode('oilTemp').hidden = true;
+show(['drive', 'map', 'music', 'cams', 'truck', 'trip', 'build', 'launch', 'show', 'system'].includes(savedScreen) ? savedScreen : 'drive');
+tickClock(); setInterval(tickClock, 1000);
+poll(); setInterval(poll, 1000);
+pollSpotify(); setInterval(pollSpotify, 4000);
+pollRequests(); setInterval(pollRequests, 3000);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

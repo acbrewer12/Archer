@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="shim.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Archer · Valet</title>
+<link rel="stylesheet" href="../static/archer-ui-preview.css">
+<style>
+/* Valet: the person driving only needs their speed against the limit and
+   whether the truck is all right. Nothing to press, nothing to type. */
+.limit { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: var(--gap); margin-top: 18px; }
+.speed-card { background: var(--surface); border-radius: var(--radius); padding: var(--pad); }
+.speed-card .k { color: var(--muted); }
+.speed-num { display: flex; align-items: baseline; gap: 12px; margin-top: 4px; }
+.speed-num .num { font-size: 148px; font-weight: 600; line-height: 0.85; letter-spacing: -0.02em; }
+.speed-num .unit { font-size: 22px; color: var(--muted); font-weight: 500; }
+.limit-bar { position: relative; height: 18px; border-radius: 6px; background: var(--track); margin-top: 22px; overflow: hidden; }
+.limit-bar .fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--text); }
+.limit-bar .over { position: absolute; top: 0; bottom: 0; right: 0; background: var(--caution); opacity: 0.28; }
+.limit-scale { position: relative; height: 22px; margin-top: 4px; font-family: var(--gauge-face); font-size: 16px; color: var(--muted); }
+.limit-scale span { position: absolute; transform: translateX(-50%); }
+.limit-scale span:first-child { transform: none; }
+.limit-scale span:last-child { transform: translateX(-100%); }
+.speed-card.over .fill { background: var(--caution); }
+.speed-card.over .num { color: var(--caution); }
+.vitals .list-row .val small { font-family: "Inter", sans-serif; font-size: 14px; color: var(--muted); margin-left: 3px; font-weight: 500; }
+.vitals .word { font-size: 14px; font-weight: 500; }
+.rpm-bar { position: relative; height: 10px; border-radius: 5px; background: var(--track); margin-top: 8px; overflow: hidden; }
+.rpm-bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--text); }
+.rpm-bar .hi { position: absolute; top: 0; bottom: 0; right: 0; background: var(--caution); opacity: 0.28; }
+.log { max-height: 260px; overflow-y: auto; }
+body.moving .log-panel, body.moving .about { display: none; }
+body.moving .speed-num .num { font-size: 176px; }
+@media (max-width: 720px) {
+  .limit { grid-template-columns: minmax(0, 1fr); }
+  .speed-num .num { font-size: 112px; }
+  body.moving .speed-num .num { font-size: 132px; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="topbar">
+    <div class="brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3 3 20h18L12 3Z"/><path d="M8 15h8"/></svg>Archer</div>
+    <div class="who">Valet mode</div>
+    <div class="spacer"></div>
+    <div class="clock" id="clock">--:--</div>
+  </header>
+
+  <div class="offline-strip" role="status"></div>
+
+  <div class="status" id="status" role="status" aria-live="polite">
+    <div class="line" id="status-line">Waiting for the truck</div>
+    <div class="more hide-moving" id="status-more">Valet mode keeps this truck under 35 mph.</div>
+  </div>
+
+  <div class="limit">
+    <div class="speed-card" id="speed-card">
+      <div class="k">Speed</div>
+      <div class="speed-num"><span class="num live" id="speed">-</span><span class="unit">mph</span></div>
+      <div class="limit-bar" aria-hidden="true"><div class="over" style="left:58.3%"></div><div class="fill" id="speed-fill"></div></div>
+      <div class="limit-scale" aria-hidden="true"><span style="left:0">0</span><span style="left:58.3%">35 limit</span><span style="left:100%">60</span></div>
+    </div>
+    <div class="panel vitals">
+      <h2>Truck</h2>
+      <div class="list-row"><div class="main">Engine<div class="rpm-bar" aria-hidden="true"><div class="hi" style="left:56.5%"></div><i id="rpm-fill"></i></div></div><div class="val live"><span id="rpm">-</span><small>rpm</small></div></div>
+      <div class="list-row"><div class="main">Coolant<span class="word" id="cool-word"></span></div><div class="val live"><span id="cool">-</span><small>°F</small></div></div>
+      <div class="list-row"><div class="main">Oil temp<span class="word" id="oil-word"></span></div><div class="val live"><span id="oil">-</span><small>°F</small></div></div>
+      <div class="list-row"><div class="main">Battery<span class="word" id="bat-word"></span></div><div class="val live"><span id="bat">-</span><small>V</small></div></div>
+    </div>
+  </div>
+
+  <div class="grid-2 section">
+    <div class="panel log-panel">
+      <h2>This session <span class="aside" id="session">0 min</span></h2>
+      <div class="log" id="log"><p class="page-sub">Nothing to note yet.</p></div>
+    </div>
+    <div class="panel about">
+      <h2>About valet mode</h2>
+      <div class="list-row"><div class="main"><b>Top speed 35 mph</b><span>Archer says so out loud if the truck goes over.</span></div></div>
+      <div class="list-row"><div class="main"><b>Saved for the owner</b><span>Speed over 35 and engine over 3,500 rpm are noted with the time.</span></div></div>
+      <div class="list-row"><div class="main"><b>Read only</b><span>No music, voice or settings from this screen.</span></div></div>
+    </div>
+  </div>
+</div>
+
+<script src="../static/archer-live.js"></script>
+<script>
+const A = Archer, $ = id => document.getElementById(id);
+const LIMIT = 35, RPM_HIGH = 3500;   // the same numbers archer.py watches for
+const opened = Date.now();
+const events = [];
+let over = false, rpmHigh = false, lastWarn = '';
+
+function note(text, level) {
+  events.unshift({text, level, at: new Date()});
+  if (events.length > 40) events.pop();
+  $('log').innerHTML = events.map(e =>
+    `<div class="list-row"><div class="main"><span class="${e.level ? 'st-' + e.level : ''}" style="font-size:16px;color:${e.level ? '' : 'var(--text)'}">${e.text}</span></div><div class="val" style="font-size:16px;color:var(--muted)">${e.at.toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'})}</div></div>`).join('');
+}
+
+A.loadTheme('archer_valet_theme');
+A.clock('clock');
+setInterval(() => { $('session').textContent = Math.round((Date.now() - opened) / 60000) + ' min'; }, 15000);
+
+A.start((d, settled) => {
+  const speed = A.num(d.speed), rpm = A.num(d.rpm);
+  $('speed').textContent = speed == null ? '-' : Math.round(speed);
+  $('speed-fill').style.width = Math.min(100, (speed || 0) / 60 * 100) + '%';
+  $('rpm').textContent = rpm == null ? '-' : Math.round(rpm).toLocaleString();
+  $('rpm-fill').style.width = Math.min(100, (rpm || 0) / 6200 * 100) + '%';
+
+  const cool = A.showVital('coolant', settled, {value: 'cool', word: 'cool-word'});
+  A.showVital('oilTemp', settled, {value: 'oil', word: 'oil-word'});
+  A.showVital('battery', settled, {value: 'bat', word: 'bat-word'});
+
+  // Speed against the limit. Words carry the state, colour only backs them up.
+  const nowOver = speed != null && speed > LIMIT;
+  $('speed-card').classList.toggle('over', nowOver);
+  if (nowOver && !over) { note(`Went over 35 mph (${Math.round(speed)} mph)`, 'caution'); over = true; }
+  else if (!nowOver && speed != null && speed <= 30) over = false;
+  const nowHigh = rpm != null && rpm > RPM_HIGH;
+  if (nowHigh && !rpmHigh) note(`Engine over 3,500 rpm (${Math.round(rpm).toLocaleString()})`, 'caution');
+  rpmHigh = nowHigh || (rpmHigh && rpm > 3000);
+
+  // The status line: the most serious thing first.
+  const w = A.worst(settled);
+  const st = $('status'), line = $('status-line'), more = $('status-more');
+  if (w) {
+    st.className = 'status ' + w.state; line.textContent = w.alert || `${A.READINGS[w.key].name}: ${w.word}`; more.textContent = 'The owner can see this too.';
+    if (w.alert !== lastWarn) note(w.alert || w.word, w.state);
+    lastWarn = w.alert;
+  } else if (nowOver) {
+    st.className = 'status caution'; line.textContent = 'Over the 35 mph limit. Please slow down.'; more.textContent = 'This is saved for the owner.';
+    lastWarn = '';
+  } else {
+    st.className = 'status'; lastWarn = '';
+    line.textContent = speed > 0 ? 'Under the limit. Truck is fine.' : (cool.state === 'cold' ? 'Parked. Engine is warming up.' : 'Parked. Truck is fine.');
+    more.textContent = 'Valet mode keeps this truck under 35 mph.';
+  }
+}, 1000);
+</script>
+</body>
+</html>

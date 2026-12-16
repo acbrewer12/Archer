@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="shim.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#0c0c0e">
+<title>ARCHER — Fan Q&A</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Inter:wght@400;500;600;700&family=Oswald:wght@600;700&display=swap');
+
+:root{
+  --bg:#0c0c0e;--surface:#15151a;--border:#26262c;
+  --amber:#ffb200;--amber-dim:#8a5f1f;
+  --text:#e8e6e1;--muted:#6b6b75;--alert:#d92626;
+  --mono:'IBM Plex Mono',monospace;
+  --body:'Inter',sans-serif;
+  --display:'Oswald',sans-serif;
+}
+
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{background:var(--bg);height:100%}
+body{background:var(--bg);color:var(--text);font-family:var(--body);height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden;max-width:680px;margin:0 auto;width:100%}
+
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+
+/* ── HEADER ── */
+.hdr{background:var(--bg);border-bottom:1px solid var(--amber);padding:10px 16px;display:flex;justify-content:space-between;align-items:center;flex-shrink:0;gap:8px}
+.hdr-left{display:flex;flex-direction:column}
+.hdr-title{font-family:var(--display);font-size:26px;font-weight:700;letter-spacing:5px;color:var(--text);line-height:1;text-transform:uppercase;-webkit-user-select:none;user-select:none}
+.hdr-sub{font-size:8px;color:var(--muted);letter-spacing:3px;font-family:var(--mono);margin-top:2px}
+.hdr-right{display:flex;align-items:center;gap:8px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end}
+.live-badge{background:var(--amber);color:#0c0c0e;border-radius:3px;padding:2px 7px;font-size:8px;font-family:var(--mono);font-weight:600;letter-spacing:2px;display:none;animation:live-pulse 1.5s ease-in-out infinite}
+@keyframes live-pulse{0%,100%{opacity:1}50%{opacity:.5}}
+.react-chip{background:transparent;border:1px solid var(--border);border-radius:3px;padding:3px 8px;font-size:10px;color:var(--muted);font-family:var(--mono);letter-spacing:1px;display:none}
+.sign-in-btn{background:transparent;border:1px solid var(--border);border-radius:3px;padding:5px 12px;font-size:9px;color:var(--muted);font-family:var(--mono);letter-spacing:1px;cursor:pointer;text-decoration:none;white-space:nowrap;line-height:1.4;transition:border-color .15s,color .15s}
+.sign-in-btn:hover,.sign-in-btn:active{border-color:var(--amber);color:var(--text)}
+.user-chip{display:flex;align-items:center;gap:6px}
+.user-name{font-size:10px;color:var(--muted);font-family:var(--mono);letter-spacing:1px}
+.dash-btn{background:transparent;border:1px solid var(--border);border-radius:3px;padding:5px 12px;font-size:10px;color:var(--text);font-family:var(--mono);letter-spacing:1px;cursor:pointer;text-decoration:none;white-space:nowrap;transition:border-color .15s}
+.dash-btn:hover{border-color:var(--amber)}
+
+/* ── DIC PANEL — stats-bar + live-hint merged ── */
+.stats-bar{background:#09090b;border-bottom:1px solid var(--border);padding:10px 12px 9px;display:flex;gap:0;flex-shrink:0;overflow-x:auto;scrollbar-width:none;position:relative;box-shadow:inset 0 3px 10px rgba(0,0,0,.8),inset 0 -1px 4px rgba(0,0,0,.4)}
+.stats-bar::-webkit-scrollbar{display:none}
+.stats-bar::before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 3px,rgba(0,0,0,.07) 3px,rgba(0,0,0,.07) 4px);pointer-events:none;z-index:0}
+.stats-bar::after{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:rgba(255,178,0,.06);pointer-events:none}
+.stat-chip{display:flex;flex-direction:column;align-items:center;flex:1;min-width:50px;flex-shrink:0;padding:0 4px;position:relative;z-index:1}
+.stat-chip+.stat-chip{border-left:1px solid rgba(255,255,255,.04)}
+.stat-val{font-size:18px;font-weight:400;color:var(--amber);font-family:var(--mono);font-variant-numeric:tabular-nums;line-height:1.1;letter-spacing:-.02em}
+.stat-lbl{font-size:7px;color:var(--amber-dim);letter-spacing:2px;font-family:var(--mono);margin-top:3px;text-transform:uppercase}
+@keyframes dic-flash{0%{color:#fff9e8;text-shadow:0 0 6px var(--amber)}100%{color:var(--amber);text-shadow:none}}
+.dic-flash{animation:dic-flash .25s ease-out forwards}
+.stale-badge{display:none;position:absolute;bottom:4px;right:8px;font-size:7px;color:var(--alert);font-family:var(--mono);letter-spacing:1px;font-weight:600;background:rgba(217,38,38,.1);border:1px solid rgba(217,38,38,.25);border-radius:2px;padding:1px 5px;z-index:2}
+
+/* live-hint kept in DOM for JS compat — hidden, merged into DIC panel */
+.live-hint{display:none}
+
+/* ── INFO STRIP ── */
+.info-strip-wrap{position:relative;flex-shrink:0;border-bottom:1px solid var(--border)}
+.info-strip-wrap::after{content:'';position:absolute;right:0;top:0;bottom:0;width:24px;background:linear-gradient(to right,transparent,var(--bg));pointer-events:none}
+.info-strip{display:flex;gap:6px;padding:8px 12px;overflow-x:auto;scrollbar-width:none}
+.info-strip::-webkit-scrollbar{display:none}
+.info-card{background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:8px 12px;flex-shrink:0;min-width:110px}
+.info-icon{font-size:15px;margin-bottom:4px}
+.info-label{font-size:8px;color:var(--amber-dim);letter-spacing:3px;font-family:var(--mono);margin-bottom:3px;text-transform:uppercase}
+.info-val{font-size:12px;font-weight:500;color:var(--text);font-family:var(--mono);line-height:1.3}
+
+/* ── BUILD BAR ── */
+.build-bar-wrap{padding:6px 14px 5px;flex-shrink:0;border-bottom:1px solid var(--border)}
+.build-bar-hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+.build-bar-lbl{font-size:8px;color:var(--amber-dim);letter-spacing:3px;font-family:var(--mono);text-transform:uppercase}
+.build-bar-pct{font-size:9px;font-weight:600;color:var(--amber);font-family:var(--mono)}
+.build-bar-track{background:var(--surface);border:1px solid var(--border);border-radius:2px;height:4px;overflow:hidden}
+.build-bar-fill{height:100%;background:var(--amber);width:0%;transition:width .6s ease}
+.build-bar-detail{font-size:8px;color:var(--muted);font-family:var(--mono);margin-top:3px;letter-spacing:1px}
+
+/* ── STATUS CARD ── */
+.status-card{padding:5px 14px;flex-shrink:0;font-size:10px;color:var(--muted);font-family:var(--mono);letter-spacing:1px;border-bottom:1px solid var(--border)}
+
+/* ── DRAG FEED ── */
+.drag-feed{padding:6px 12px;flex-shrink:0;border-bottom:1px solid var(--border);display:none}
+.drag-feed-lbl{font-size:8px;color:var(--amber-dim);letter-spacing:3px;font-family:var(--mono);margin-bottom:5px;text-transform:uppercase}
+.drag-feed-row{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.drag-feed-row::-webkit-scrollbar{display:none}
+.drag-run-card{background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:7px 11px;flex-shrink:0;min-width:90px}
+.drc-et{font-size:17px;font-weight:400;color:var(--text);font-family:var(--mono);font-variant-numeric:tabular-nums;line-height:1}
+.drc-mph{font-size:9px;color:var(--muted);font-family:var(--mono);margin-top:3px}
+.drc-date{font-size:8px;color:var(--muted);font-family:var(--mono);margin-top:2px;opacity:.6}
+
+/* ── SUGGESTIONS ── */
+.suggestions{padding:6px 12px 8px;flex-shrink:0;border-bottom:1px solid var(--border)}
+.sug-toggle{font-size:8px;color:var(--muted);letter-spacing:3px;font-family:var(--mono);cursor:pointer;padding:2px 0;user-select:none;display:inline-flex;align-items:center;gap:4px;text-transform:uppercase;transition:color .15s}
+.sug-toggle:hover{color:var(--text)}
+.sug-chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.sug-chip{background:var(--surface);border:1px solid var(--border);border-radius:3px;padding:5px 10px;font-size:10px;color:var(--muted);cursor:pointer;font-family:var(--mono);letter-spacing:.5px;transition:border-color .15s,color .15s;white-space:nowrap}
+.sug-chip:hover,.sug-chip:active{border-color:var(--amber);color:var(--text)}
+
+/* ── CHAT ── */
+.chat-area{flex:1;overflow-y:auto;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.chat-area::-webkit-scrollbar{width:3px}
+.chat-area::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+
+.msg{display:flex;gap:8px;align-items:flex-start;max-width:90%}
+.msg.user{flex-direction:row-reverse;align-self:flex-end}
+.msg-bubble{padding:9px 13px;border-radius:8px;font-size:13px;line-height:1.55;font-weight:400;word-break:break-word}
+.msg.archer .msg-bubble{background:var(--surface);border:1px solid var(--border);color:var(--text);border-bottom-left-radius:2px}
+.msg.user   .msg-bubble{background:var(--surface);border:1px solid var(--border);color:var(--text);border-bottom-right-radius:2px}
+.msg-avatar{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0;margin-top:2px;background:var(--surface);border:1px solid var(--border)}
+.msg.archer .msg-avatar{border-color:var(--amber-dim)}
+.msg.archer .msg-avatar.pulsing{animation:avatar-pulse 3s ease-in-out infinite}
+@keyframes avatar-pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,178,0,.2)}50%{box-shadow:0 0 0 4px rgba(255,178,0,0)}}
+.msg-tag{font-size:8px;letter-spacing:2px;font-family:var(--mono);margin-bottom:3px;text-transform:uppercase}
+.msg.archer .msg-tag{color:var(--amber)}
+.msg.user   .msg-tag{text-align:right;color:var(--muted)}
+.msg-actions{display:flex;gap:5px;margin-top:5px}
+.msg-react-btn,.msg-share-btn{background:none;border:1px solid var(--border);border-radius:3px;padding:3px 8px;font-size:11px;cursor:pointer;font-family:var(--mono);color:var(--muted);transition:border-color .15s,color .15s}
+.msg-react-btn:hover,.msg-share-btn:hover{border-color:var(--amber);color:var(--text)}
+.msg-react-btn.fired{border-color:var(--amber);color:var(--amber)}
+
+.build-divider{display:flex;align-items:center;gap:10px;padding:10px 0}
+.build-divider-line{flex:1;height:1px;background:var(--border)}
+.build-divider-badge{background:var(--surface);border:1px solid var(--border);border-radius:3px;padding:4px 12px;font-size:9px;color:var(--muted);font-family:var(--mono);letter-spacing:2px;text-transform:uppercase}
+
+.typing-bubble{padding:9px 13px;background:var(--surface);border:1px solid var(--border);border-radius:8px;border-bottom-left-radius:2px;display:inline-flex;gap:4px;align-items:center}
+.dot{width:5px;height:5px;border-radius:50%;background:var(--muted);animation:blink 1.2s infinite}
+.dot:nth-child(2){animation-delay:.2s}
+.dot:nth-child(3){animation-delay:.4s}
+@keyframes blink{0%,80%,100%{opacity:.2}40%{opacity:1}}
+
+/* ── HISTORY BAR ── */
+.history-bar{background:var(--bg);border-top:1px solid var(--border);padding:4px 14px;display:flex;justify-content:space-between;align-items:center;flex-shrink:0}
+.history-label{font-size:8px;color:var(--muted);letter-spacing:2px;font-family:var(--mono)}
+.clear-btn{font-size:9px;color:var(--muted);font-family:var(--mono);letter-spacing:1px;cursor:pointer;padding:3px 8px;border:1px solid var(--border);border-radius:3px;background:none;transition:border-color .15s,color .15s}
+.clear-btn:hover{color:var(--alert);border-color:var(--alert)}
+
+/* ── INPUT BAR ── */
+.input-bar{background:var(--surface);border-top:1px solid var(--border);padding:8px 12px;display:flex;align-items:center;gap:8px;flex-shrink:0}
+#fan-input{flex:1;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:9px 14px;color:var(--text);font-family:var(--body);font-size:13px;outline:none;-webkit-appearance:none;min-width:0;transition:border-color .15s}
+#fan-input:focus{border-color:var(--amber)}
+#fan-input::placeholder{color:var(--muted)}
+/* mute: amber when sound is ON (active), dim when muted */
+.fan-mute-btn{width:36px;height:36px;border-radius:50%;background:var(--bg);border:1px solid var(--amber);color:var(--amber);font-size:15px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:border-color .2s,color .2s,opacity .2s}
+.fan-mute-btn.muted{border-color:var(--border);color:var(--muted);opacity:.5}
+.fan-mic-btn{width:36px;height:36px;border-radius:50%;background:var(--bg);border:1px solid var(--border);color:var(--muted);font-size:15px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:border-color .2s,color .2s}
+.fan-mic-btn.active{border-color:var(--amber);color:var(--amber)}
+.fan-send-btn{width:36px;height:36px;border-radius:50%;background:var(--amber);border:none;color:#0c0c0e;font-size:16px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:opacity .15s}
+.fan-send-btn:active{opacity:.8}
+</style>
+</head>
+<body>
+
+<div class="hdr">
+  <div class="hdr-left">
+    <div class="hdr-title">ARCHER</div>
+    <div class="hdr-sub">2006 GMC SIERRA 2500HD</div>
+  </div>
+  <div class="hdr-right" id="hdr-right">
+    <span class="live-badge" id="live-badge">&#9679; LIVE</span>
+    <span class="react-chip" id="react-chip">&#128293; <span id="react-count">0</span></span>
+  </div>
+</div>
+
+<div class="stats-bar">
+  <div class="stat-chip"><div class="stat-val" id="f-speed">--</div><div class="stat-lbl">MPH</div></div>
+  <div class="stat-chip"><div class="stat-val" id="f-rpm">--</div><div class="stat-lbl">RPM</div></div>
+  <div class="stat-chip"><div class="stat-val" id="f-boost">--</div><div class="stat-lbl">PSI</div></div>
+  <div class="stat-chip"><div class="stat-val" id="f-mode">--</div><div class="stat-lbl">MODE</div></div>
+  <div class="stat-chip"><div class="stat-val" id="f-oil">--</div><div class="stat-lbl">OIL &deg;F</div></div>
+  <div class="stat-chip"><div class="stat-val" id="f-bat">--</div><div class="stat-lbl">VOLTS</div></div>
+  <span class="stale-badge" id="stale-badge"></span>
+</div>
+
+<div class="info-strip-wrap"><div class="info-strip">
+  <div class="info-card">
+    <div class="info-icon">&#128666;</div>
+    <div class="info-label">YEAR / MODEL</div>
+    <div class="info-val">2006 GMC Sierra 2500HD</div>
+  </div>
+  <div class="info-card">
+    <div class="info-icon">&#9881;&#65039;</div>
+    <div class="info-label">ENGINE</div>
+    <div class="info-val" id="f-engine">6.0L LQ4 V8</div>
+  </div>
+  <div class="info-card">
+    <div class="info-icon">&#9981;</div>
+    <div class="info-label">FUEL</div>
+    <div class="info-val" id="f-fuel">Regular 87</div>
+  </div>
+  <div class="info-card">
+    <div class="info-icon">&#128295;</div>
+    <div class="info-label">BUILD STATUS</div>
+    <div class="info-val" id="f-phase">Phase 1 &mdash; In Progress</div>
+  </div>
+  <div class="info-card">
+    <div class="info-icon">&#128205;</div>
+    <div class="info-label">HOME BASE</div>
+    <div class="info-val">Salem, Missouri</div>
+  </div>
+</div></div>
+
+<div class="build-bar-wrap">
+  <div class="build-bar-hdr">
+    <span class="build-bar-lbl">PHASE 1 BUILD PROGRESS</span>
+    <span class="build-bar-pct" id="build-pct">--</span>
+  </div>
+  <div class="build-bar-track"><div class="build-bar-fill" id="build-fill"></div></div>
+  <div class="build-bar-detail" id="build-detail">&nbsp;</div>
+</div>
+
+<div class="status-card" id="status-card">&nbsp;</div>
+
+<div class="drag-feed" id="drag-feed">
+  <div class="drag-feed-lbl">RECENT DRAG RUNS</div>
+  <div class="drag-feed-row" id="drag-feed-row"></div>
+</div>
+
+<div class="suggestions" id="suggestions">
+  <div class="sug-toggle" id="sug-toggle" onclick="toggleSugs()">ASK ME <span id="sug-arrow">&#9660;</span></div>
+  <div class="sug-chips" id="sug-chips">
+    <div class="sug-chip dynamic" onclick="askQuestion('What fuel does Archer run?')">Fuel?</div>
+    <div class="sug-chip dynamic" onclick="askQuestion('What is your best quarter mile time?')">Best ET?</div>
+    <div class="sug-chip" onclick="askQuestion('What mods does Archer have?')">Mods?</div>
+    <div class="sug-chip" onclick="askQuestion('What is the build plan?')">Build plan?</div>
+    <div class="sug-chip" onclick="askQuestion('How fast is Archer?')">How fast?</div>
+    <div class="sug-chip" onclick="askQuestion('What boost does Archer make?')">Boost?</div>
+  </div>
+</div>
+
+<div class="chat-area" id="chat"></div>
+
+<!-- live-hint kept in DOM so JS set() calls to lh-* don't throw — merged visually into DIC panel -->
+<div class="live-hint" id="live-hint" aria-hidden="true">
+  <div class="live-hint-grid">
+    <div class="live-hint-card"><div class="lhc-val" id="lh-speed"></div></div>
+    <div class="live-hint-card"><div class="lhc-val" id="lh-rpm"></div></div>
+    <div class="live-hint-card"><div class="lhc-val" id="lh-oil"></div></div>
+    <div class="live-hint-card"><div class="lhc-val" id="lh-bat"></div></div>
+  </div>
+</div>
+
+<div class="history-bar" id="history-bar" style="display:none">
+  <span class="history-label" id="history-label">CHAT SAVED</span>
+  <button class="clear-btn" onclick="clearHistory()">CLEAR</button>
+</div>
+
+<div class="input-bar">
+  <button class="fan-mute-btn" id="fan-mute" onclick="toggleMute()" title="Toggle TTS">&#128266;</button>
+  <button class="fan-mic-btn" id="fan-mic" onclick="toggleFanMic()">&#127908;</button>
+  <input id="fan-input" type="text" placeholder="Ask about the truck..." onkeydown="if(event.key==='Enter')sendFanQuestion()">
+  <button class="fan-send-btn" onclick="sendFanQuestion()">&#8593;</button>
+</div>
+
+<script>
+const BASE = window.location.origin;
+const USER = window.ARCHER_USER || null;
+const STORAGE_KEY = USER ? 'archer_fan_chat_' + USER.name : null;
+const MAX_SAVED = 60;
+
+let micActive = false;
+const SRClass = window.SpeechRecognition || window.webkitSpeechRecognition;
+let sr = null;
+let muted = false;
+let lastPollOk = null;
+let sugsExpanded = true;
+let staleTimer = null;
+
+// ── HEADER AUTH UI ──
+(function renderHeader() {
+  const el = document.getElementById('hdr-right');
+  if (USER) {
+    const chip = document.createElement('div');
+    chip.className = 'user-chip';
+    const nameSpan = document.createElement('span');
+    nameSpan.className = 'user-name';
+    nameSpan.textContent = '\u{1F464} ' + USER.name.toUpperCase();
+    const dashLink = document.createElement('a');
+    dashLink.className = 'dash-btn';
+    dashLink.href = '/';
+    dashLink.textContent = '← DASHBOARD';
+    chip.appendChild(nameSpan);
+    chip.appendChild(dashLink);
+    el.appendChild(chip);
+    const hb = document.getElementById('history-bar');
+    if (hb) hb.style.display = 'flex';
+    const hl = document.getElementById('history-label');
+    if (hl) hl.textContent = 'CHAT SAVED • ' + USER.name.toUpperCase();
+  } else {
+    const link = document.createElement('a');
+    link.className = 'sign-in-btn';
+    link.href = '/register';
+    link.innerHTML = 'SIGN IN<br>TO SAVE CHAT';
+    el.appendChild(link);
+  }
+})();
+
+// ── HIDDEN OWNER ENTRY ──
+// Five quick taps on the ARCHER title open the owner PIN screen. Nothing on
+// the page advertises it; the PIN itself is the credential, checked by /login.
+(function initOwnerEntry() {
+  const title = document.querySelector('.hdr-title');
+  if (!title) return;
+  let taps = 0, timer = null;
+  title.addEventListener('click', () => {
+    taps++;
+    clearTimeout(timer);
+    timer = setTimeout(() => { taps = 0; }, 1500);
+    if (taps >= 5) { taps = 0; location.href = '/login?next=/'; }
+  });
+})();
+
+// ── MUTE ──
+(function initMute() {
+  try { muted = localStorage.getItem('archer_fan_muted') === '1'; } catch(e) {}
+  const btn = document.getElementById('fan-mute');
+  if (btn) { btn.textContent = muted ? '🔇' : '🔊'; btn.classList.toggle('muted', muted); }
+})();
+
+function toggleMute() {
+  muted = !muted;
+  try { localStorage.setItem('archer_fan_muted', muted ? '1' : '0'); } catch(e) {}
+  const btn = document.getElementById('fan-mute');
+  if (btn) { btn.textContent = muted ? '🔇' : '🔊'; btn.classList.toggle('muted', muted); }
+  if (muted && window.speechSynthesis) speechSynthesis.cancel();
+}
+
+// ── SUGGESTIONS TOGGLE ──
+function toggleSugs() {
+  sugsExpanded = !sugsExpanded;
+  const chips = document.getElementById('sug-chips');
+  const arrow = document.getElementById('sug-arrow');
+  if (chips) chips.style.display = sugsExpanded ? 'flex' : 'none';
+  if (arrow) arrow.textContent = sugsExpanded ? '▼' : '▸';
+}
+
+// ── DIC DIGIT FLASH ──
+function flashDic(el) {
+  if (!el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  el.classList.remove('dic-flash');
+  void el.offsetWidth;
+  el.classList.add('dic-flash');
+  el.addEventListener('animationend', function(){ el.classList.remove('dic-flash'); }, {once: true});
+}
+
+function setDic(id, v) {
+  const e = document.getElementById(id);
+  if (!e || v == null) return;
+  const s = String(v);
+  if (e.textContent !== s) { e.textContent = s; flashDic(e); }
+}
+
+function set(id, v) {
+  const e = document.getElementById(id);
+  if (e && v != null) e.textContent = v;
+}
+
+// ── LIVE STATS ──
+async function pollStats() {
+  try {
+    const r = await fetch(BASE + '/display_data');
+    const d = await r.json();
+    lastPollOk = Date.now();
+    clearStale();
+
+    const spd = Math.round(d.speed || 0);
+    setDic('f-speed', spd);
+    setDic('f-rpm',   d.rpm || 750);
+    setDic('f-boost', d.boost || 0);
+    setDic('f-mode',  (d.drive_mode || 'SPORT').toUpperCase().slice(0, 5));
+    setDic('f-oil',   d.oil_temp || '--');
+    setDic('f-bat',   d.battery ? d.battery.toFixed(1) : '--');
+    set('lh-speed', spd);
+    set('lh-rpm',   d.rpm || 750);
+    set('lh-oil',   d.oil_temp || '--');
+    set('lh-bat',   d.battery ? d.battery.toFixed(1) : '--');
+
+    const caps = d.build_caps || {};
+    const sc   = caps.supercharged || false;
+    const eth  = caps.ethanol_sensor || false;
+    const ph   = d.build_phase || 1;
+    const engEl  = document.getElementById('f-engine');
+    const phEl   = document.getElementById('f-phase');
+    const fuelEl = document.getElementById('f-fuel');
+    if (engEl)  engEl.textContent  = sc ? 'LSA 6.2L Supercharged V8' : '6.0L LQ4 V8';
+    if (phEl)   phEl.textContent   = 'Phase ' + ph + (ph >= 2 ? ' — Supercharged' : ' — In Progress');
+    if (fuelEl) fuelEl.textContent = eth ? 'E85 Flex Fuel' : 'Regular 87 (E85 Pending)';
+
+    const liveBadge = document.getElementById('live-badge');
+    if (liveBadge) liveBadge.style.display = spd > 5 ? 'inline-block' : 'none';
+
+    updateStatusCard(d, spd);
+    updateBuildBar(d);
+    updateDragFeed(d);
+    updateContextChips(d, spd);
+  } catch(e) {
+    showStale();
+  }
+}
+pollStats();
+setInterval(pollStats, 6000);
+
+// ── STALE INDICATOR ──
+function clearStale() {
+  const el = document.getElementById('stale-badge');
+  if (el) el.style.display = 'none';
+  if (staleTimer) { clearInterval(staleTimer); staleTimer = null; }
+}
+
+function showStale() {
+  if (!lastPollOk) return;
+  const el = document.getElementById('stale-badge');
+  if (!el) return;
+  function tick() {
+    const secs = Math.round((Date.now() - lastPollOk) / 1000);
+    el.textContent = 'LAST SEEN ' + secs + 's AGO';
+    el.style.display = 'inline-block';
+  }
+  tick();
+  if (!staleTimer) staleTimer = setInterval(tick, 1000);
+}
+
+// ── STATUS CARD ──
+function updateStatusCard(d, spd) {
+  const el = document.getElementById('status-card');
+  if (!el) return;
+  const rpm  = d.rpm || 750;
+  const mode = (d.drive_mode || 'comfort').toUpperCase();
+  const loc  = d.gps_name || '';
+  let text;
+  if (spd > 5)        text = '⚡ CRUISING AT ' + spd + ' MPH' + (loc ? ' — ' + loc.toUpperCase() : '');
+  else if (rpm > 900) text = '🔧 IDLING — ' + rpm + ' RPM';
+  else                text = '💤 ENGINE OFF / PARKED';
+  el.textContent = text;
+}
+
+// ── BUILD PROGRESS BAR ──
+function updateBuildBar(d) {
+  const parts     = d.build_parts || [];
+  const installed = parts.filter(function(p){ return p.status === 'installed'; }).length;
+  const pending   = parts.filter(function(p){ return p.status === 'pending'; }).length;
+  const total     = parts.length;
+  const target    = total > 0 ? total : 1;
+  const pct       = total === 0 ? 0 : Math.min(100, Math.round(installed / target * 100));
+  const fillEl = document.getElementById('build-fill');
+  const pctEl  = document.getElementById('build-pct');
+  const detEl  = document.getElementById('build-detail');
+  if (fillEl) fillEl.style.width = pct + '%';
+  if (pctEl)  pctEl.textContent  = total === 0 ? '--' : pct + '%';
+  if (detEl) {
+    detEl.textContent = total === 0
+      ? 'NO PARTS LOGGED YET'
+      : installed + '/' + total + ' PARTS INSTALLED' + (pending > 0 ? ' • ' + pending + ' PENDING' : ' • COMPLETE');
+  }
+}
+
+// ── DRAG RUNS FEED ──
+function updateDragFeed(d) {
+  const runs   = d.drag_recent_runs || [];
+  const feedEl = document.getElementById('drag-feed');
+  const rowEl  = document.getElementById('drag-feed-row');
+  if (!feedEl || !rowEl) return;
+  if (!runs.length) { feedEl.style.display = 'none'; return; }
+  feedEl.style.display = 'block';
+  rowEl.innerHTML = '';
+  runs.slice().reverse().forEach(function(r) {
+    const card   = document.createElement('div'); card.className = 'drag-run-card';
+    const etEl   = document.createElement('div'); etEl.className = 'drc-et';   etEl.textContent = (r.et || '--') + 's';
+    const mphEl  = document.createElement('div'); mphEl.className = 'drc-mph'; mphEl.textContent = '@ ' + (r.mph || '--') + ' MPH';
+    const dateEl = document.createElement('div'); dateEl.className = 'drc-date'; dateEl.textContent = r.date || '';
+    card.appendChild(etEl); card.appendChild(mphEl); card.appendChild(dateEl);
+    rowEl.appendChild(card);
+  });
+}
+
+// ── CONTEXT-AWARE CHIPS ──
+function updateContextChips(d, spd) {
+  const dynChips = document.querySelectorAll('.sug-chip.dynamic');
+  if (!dynChips.length) return;
+  const oil  = d.oil_temp || 0;
+  const h    = new Date().getHours();
+  const runs = d.drag_recent_runs || [];
+
+  let c0text = 'Fuel?', c0q = 'What fuel does Archer run?';
+  if (spd > 5)              { c0text = spd + ' MPH — where?'; c0q = "You're doing " + spd + " MPH right now — where are you headed?"; }
+  else if (oil > 210)       { c0text = 'Oil temp high?'; c0q = 'Is that oil temperature normal or is something wrong?'; }
+  else if (h >= 22 || h < 5){ c0text = 'Night drive?'; c0q = 'Why are you out driving so late?'; }
+  dynChips[0].textContent = c0text;
+  dynChips[0].onclick = function(){ askQuestion(c0q); };
+
+  if (dynChips[1]) {
+    let c1text = 'Best ET?', c1q = "What's your best quarter mile time?";
+    if (runs.length) {
+      const r = runs[runs.length - 1];
+      c1text = 'Last: ' + r.et + 's?';
+      c1q    = 'Tell me about that drag run — ' + r.et + 's at ' + r.mph + ' MPH.';
+    }
+    dynChips[1].textContent = c1text;
+    dynChips[1].onclick = function(){ askQuestion(c1q); };
+  }
+}
+
+// ── REACTION COUNTER ──
+async function loadReactions() {
+  try {
+    const r = await fetch(BASE + '/fans/stats');
+    const d = await r.json();
+    updateReactChip(d.reactions || 0);
+  } catch(e) {}
+}
+loadReactions();
+
+function updateReactChip(count) {
+  const chip = document.getElementById('react-chip');
+  const cnt  = document.getElementById('react-count');
+  if (cnt)  cnt.textContent = count;
+  if (chip) chip.style.display = count > 0 ? 'inline-flex' : 'none';
+}
+
+// ── CHAT HELPERS ──
+const chatEl = document.getElementById('chat');
+let chatHistory = [];
+
+function renderMsg(role, text, appendToDOM) {
+  const isArcher = role === 'archer';
+  const div      = document.createElement('div');
+  div.className  = 'msg ' + role;
+
+  const avatarEl       = document.createElement('div');
+  avatarEl.className   = 'msg-avatar';
+  avatarEl.textContent = isArcher ? '🔴' : '💬';
+
+  const innerDiv = document.createElement('div');
+  const tagEl    = document.createElement('div');
+  tagEl.className   = 'msg-tag';
+  tagEl.textContent = isArcher ? 'ARCHER' : (USER ? USER.name.toUpperCase() : 'YOU');
+
+  const bubbleEl       = document.createElement('div');
+  bubbleEl.className   = 'msg-bubble';
+  bubbleEl.textContent = text;
+
+  innerDiv.appendChild(tagEl);
+  innerDiv.appendChild(bubbleEl);
+
+  if (isArcher && appendToDOM !== false) {
+    const actionsEl     = document.createElement('div');
+    actionsEl.className = 'msg-actions';
+
+    const reactBtn       = document.createElement('button');
+    reactBtn.className   = 'msg-react-btn';
+    reactBtn.textContent = '🔥';
+    reactBtn.onclick     = function(){ reactToMsg(reactBtn); };
+
+    const shareBtn            = document.createElement('button');
+    shareBtn.className        = 'msg-share-btn';
+    shareBtn.textContent      = '↗';
+    shareBtn.dataset.text     = text;
+    shareBtn.onclick          = function(){ shareMsg(shareBtn); };
+
+    actionsEl.appendChild(reactBtn);
+    actionsEl.appendChild(shareBtn);
+    innerDiv.appendChild(actionsEl);
+  }
+
+  div.appendChild(avatarEl);
+  div.appendChild(innerDiv);
+
+  if (appendToDOM !== false) {
+    chatEl.appendChild(div);
+    chatEl.scrollTop = chatEl.scrollHeight;
+  }
+  return div;
+}
+
+function addMsg(role, text) {
+  renderMsg(role, text);
+  chatHistory.push({role: role, text: text});
+  saveHistory();
+}
+
+function showTyping() {
+  const d = document.createElement('div');
+  d.className = 'msg archer';
+  d.id = 'typing-indicator';
+  const avatarEl       = document.createElement('div');
+  avatarEl.className   = 'msg-avatar pulsing';
+  avatarEl.textContent = '🔴';
+  const innerDiv = document.createElement('div');
+  const tagEl    = document.createElement('div');
+  tagEl.className   = 'msg-tag';
+  tagEl.textContent = 'ARCHER';
+  const bubble     = document.createElement('div');
+  bubble.className = 'typing-bubble';
+  bubble.innerHTML = '<div class="dot"></div><div class="dot"></div><div class="dot"></div>';
+  innerDiv.appendChild(tagEl);
+  innerDiv.appendChild(bubble);
+  d.appendChild(avatarEl);
+  d.appendChild(innerDiv);
+  chatEl.appendChild(d);
+  chatEl.scrollTop = chatEl.scrollHeight;
+}
+
+function removeTyping() {
+  const d = document.getElementById('typing-indicator');
+  if (d) d.remove();
+}
+
+// ── REACTION + SHARE ──
+async function reactToMsg(btn) {
+  if (btn.classList.contains('fired')) return;
+  btn.classList.add('fired');
+  try {
+    const r = await fetch(BASE + '/fans/react', {method: 'POST'});
+    const d = await r.json();
+    updateReactChip(d.reactions);
+  } catch(e) {}
+}
+
+function shareMsg(btn) {
+  const text = btn.dataset.text || '';
+  const url  = window.location.origin + '/fans';
+  if (navigator.share) {
+    navigator.share({
+      title: 'Archer — 2006 GMC Sierra 2500HD',
+      text:  '🔴 ARCHER says: “' + text.slice(0, 120) + (text.length > 120 ? '…' : '') + '”',
+      url:   url
+    }).catch(function(){});
+  } else {
+    try {
+      navigator.clipboard.writeText(url);
+      btn.textContent = '✓';
+      setTimeout(function(){ btn.textContent = '↗'; }, 2000);
+    } catch(e) {}
+  }
+}
+
+// ── LOCAL STORAGE CHAT ──
+function saveHistory() {
+  if (!STORAGE_KEY) return;
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(chatHistory.slice(-MAX_SAVED))); } catch(e) {}
+}
+
+function loadHistory() {
+  if (!STORAGE_KEY) return false;
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return false;
+    const saved = JSON.parse(raw);
+    if (!saved || !saved.length) return false;
+    chatHistory = saved;
+    saved.forEach(function(m){ renderMsg(m.role, m.text); });
+    chatEl.scrollTop = chatEl.scrollHeight;
+    const chips = document.getElementById('sug-chips');
+    const arrow = document.getElementById('sug-arrow');
+    if (chips) chips.style.display = 'none';
+    if (arrow) arrow.textContent = '▸';
+    sugsExpanded = false;
+    return true;
+  } catch(e) { return false; }
+}
+
+function clearHistory() {
+  if (!STORAGE_KEY) return;
+  try { localStorage.removeItem(STORAGE_KEY); } catch(e) {}
+  chatHistory = [];
+  chatEl.innerHTML = '';
+  addWelcome();
+  const chips = document.getElementById('sug-chips');
+  const arrow = document.getElementById('sug-arrow');
+  if (chips) chips.style.display = 'flex';
+  if (arrow) arrow.textContent = '▼';
+  sugsExpanded = true;
+}
+
+function addWelcome() {
+  const greeting = USER
+    ? 'Hey ' + USER.name + ', welcome back. Chat is saved on this device. Ask me anything about the truck.'
+    : "Hey, welcome to the fan page. I'm Archer — a 2006 GMC Sierra 2500HD being built into something serious. Ask me anything about the truck, the build, or what I'm running right now.";
+  renderMsg('archer', greeting);
+  fetch(BASE + '/display_data').then(function(r){ return r.json(); }).then(function(d) {
+    const sc         = (d.build_caps || {}).supercharged;
+    const phaseLabel = sc ? 'PHASE 2 — SUPERCHARGED' : 'PHASE 1 — BUILDING';
+    const divEl      = document.createElement('div');
+    divEl.className  = 'build-divider';
+    divEl.id         = 'build-divider';
+    const line1      = document.createElement('div'); line1.className = 'build-divider-line';
+    const badge      = document.createElement('div'); badge.className = 'build-divider-badge'; badge.textContent = phaseLabel;
+    const line2      = document.createElement('div'); line2.className = 'build-divider-line';
+    divEl.appendChild(line1); divEl.appendChild(badge); divEl.appendChild(line2);
+    chatEl.appendChild(divEl);
+    chatEl.scrollTop = chatEl.scrollHeight;
+  }).catch(function(){});
+  fetch(BASE + '/display_data').then(function(r){ return r.json(); }).then(function(d) {
+    const spd  = Math.round(d.speed || 0);
+    const rpm  = d.rpm || 750;
+    const oil  = d.oil_temp || '--';
+    const bat  = d.battery ? d.battery.toFixed(1) : '--';
+    const mode = (d.drive_mode || 'comfort').toUpperCase();
+    const status = spd > 0
+      ? 'Running ' + mode + ' at ' + spd + ' mph right now. Oil is at ' + oil + '°F, ' + bat + 'V on the battery.'
+      : 'Sitting at idle — ' + rpm + ' RPM, oil at ' + oil + '°F, ' + bat + 'V. Hit me with a question.';
+    renderMsg('archer', status);
+    chatEl.scrollTop = chatEl.scrollHeight;
+  }).catch(function(){});
+}
+
+// ── INIT ──
+const hadHistory = loadHistory();
+if (!hadHistory) addWelcome();
+
+// ── SEND QUESTION ──
+async function sendFanQuestion() {
+  const inp = document.getElementById('fan-input');
+  const q   = inp.value.trim();
+  if (!q) return;
+  inp.value = '';
+  if (sugsExpanded) {
+    const chips = document.getElementById('sug-chips');
+    const arrow = document.getElementById('sug-arrow');
+    if (chips) chips.style.display = 'none';
+    if (arrow) arrow.textContent = '▸';
+    sugsExpanded = false;
+  }
+  const bd = document.getElementById('build-divider');
+  if (bd) bd.style.display = 'none';
+  addMsg('user', q);
+  showTyping();
+  try {
+    const r = await fetch(BASE + '/fans/ask', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({question: q})
+    });
+    const d = await r.json();
+    removeTyping();
+    const resp = d.response || "I'm not sure about that one.";
+    addMsg('archer', resp);
+    ttsSpeak(resp);
+  } catch(e) {
+    removeTyping();
+    addMsg('archer', "Can't reach my server right now. Try again in a second.");
+  }
+}
+
+function askQuestion(q) {
+  document.getElementById('fan-input').value = q;
+  sendFanQuestion();
+}
+
+// ── MIC ──
+function toggleFanMic() {
+  if (micActive) { if (sr) sr.stop(); return; }
+  if (!SRClass) { document.getElementById('fan-input').focus(); return; }
+  sr = new SRClass();
+  sr.lang = 'en-US';
+  sr.interimResults = false;
+  sr.onresult  = function(e) { document.getElementById('fan-input').value = e.results[0][0].transcript; sendFanQuestion(); };
+  sr.onend     = function(){ micActive = false; setMicUI(false); };
+  sr.onerror   = function(){ micActive = false; setMicUI(false); };
+  sr.start();
+  micActive = true;
+  setMicUI(true);
+}
+
+function setMicUI(on) {
+  const btn = document.getElementById('fan-mic');
+  btn.classList.toggle('active', on);
+  btn.textContent = on ? '⏹' : '🎤';
+}
+
+// ── TTS ──
+function ttsSpeak(text) {
+  if (muted || !window.speechSynthesis) return;
+  speechSynthesis.cancel();
+  const u   = new SpeechSynthesisUtterance(text);
+  u.rate    = 1.0;
+  u.pitch   = 1;
+  speechSynthesis.speak(u);
+}
+</script>
+</body>
+</html>

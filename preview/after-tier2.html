@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="shim.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Archer · Passenger</title>
+<link rel="stylesheet" href="../static/archer-ui-preview.css">
+<style>
+/* Passenger: friendly, read-only for the truck, hands-on for music and asks.
+   Every button here either sends Ayden a request or controls the music.
+   Nothing pretends to change something it can't. */
+.tabs { margin: 4px 0 16px; }
+.hello { font-size: 28px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; }
+.pending { display: flex; align-items: center; gap: 14px; margin-top: 12px; padding: 14px 18px; border-radius: var(--radius-inner); background: var(--neutral-bg); }
+.pending .main { flex: 1; min-width: 0; }
+.pending b { display: block; }
+.pending span { color: var(--muted); font-size: 14px; }
+.need { width: 100%; min-height: 64px; border-radius: var(--radius-inner); background: var(--alarm-bg); color: var(--alarm); font-weight: 600; font-size: 18px; margin-top: 12px; }
+.need[disabled] { background: var(--neutral-bg); color: var(--muted); }
+.np { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 20px; align-items: center; }
+.cover { width: 160px; height: 160px; border-radius: var(--radius-inner); background: var(--raised); display: grid; place-items: center; color: var(--faint); overflow: hidden; }
+.cover img { width: 100%; height: 100%; object-fit: cover; }
+.np .title { font-size: 24px; font-weight: 600; line-height: 1.2; }
+.np .artist { color: var(--muted); margin-top: 2px; }
+.prog { height: 6px; border-radius: 3px; background: var(--track); margin-top: 16px; overflow: hidden; }
+.prog i { display: block; height: 100%; width: 0; background: var(--text); }
+.times { display: flex; justify-content: space-between; font-family: var(--gauge-face); color: var(--muted); font-size: 15px; margin-top: 4px; }
+.ctls { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+input[type=range] { width: 100%; height: 48px; accent-color: var(--text); background: transparent; }
+@media (max-width: 720px) {
+  .np { grid-template-columns: 96px minmax(0, 1fr); gap: 14px; }
+  .cover { width: 96px; height: 96px; }
+  .np .title { font-size: 19px; }
+  .hello { font-size: 24px; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="topbar">
+    <div class="brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3 3 20h18L12 3Z"/><path d="M8 15h8"/></svg>Archer</div>
+    <div class="who" id="vehicle">2006 GMC SIERRA 2500HD</div>
+    <div class="spacer"></div>
+    <div class="clock" id="clock">--:--</div>
+  </header>
+
+  <div class="offline-strip" role="status"></div>
+
+  <div class="segmented tabs" role="tablist" aria-label="Passenger screens">
+    <button role="tab" data-tab="ride" aria-pressed="true">Ride</button>
+    <button role="tab" data-tab="music" aria-pressed="false">Music</button>
+  </div>
+
+  <!-- RIDE -->
+  <section id="tab-ride">
+    <div class="hello" id="hello">Hi</div>
+    <p class="page-sub" id="archer-msg">Archer is checking on the truck.</p>
+
+    <div class="figures section">
+      <div class="figure"><div class="k">Speed</div><div class="v"><span class="live" id="speed">-</span><small>mph</small></div></div>
+      <div class="figure"><div class="k">Fuel left</div><div class="v"><span class="live" id="range">-</span><small>mi</small></div></div>
+      <div class="figure"><div class="k">Outside</div><div class="v"><span class="live" id="out">-</span></div><div class="s" id="out-s"></div></div>
+      <div class="figure"><div class="k">Truck</div><div class="v" style="font-family:Inter,sans-serif;font-size:22px;line-height:1.3;padding-top:10px"><span class="live" id="health">-</span></div><div class="s" id="health-s"></div></div>
+    </div>
+
+    <div class="grid-2 section">
+      <div class="panel">
+        <h2>Ask Ayden <span class="aside">Shows on the main screen</span></h2>
+        <div class="btn-grid" id="asks">
+          <button class="btn quiet" data-ask="gas">Stop for gas<span>Or a bathroom break</span></button>
+          <button class="btn quiet" data-ask="music">Music louder<span>Turn it up</span></button>
+          <button class="btn quiet" data-ask="sport">Sport mode<span>Sharper throttle</span></button>
+          <button class="btn quiet" data-ask="comfort">Comfort mode<span>Smoother ride</span></button>
+          <button class="btn quiet" data-ask="exhaust">Open the exhaust<span>Louder</span></button>
+          <button class="btn quiet" data-ask="eco">Eco mode<span>Save fuel</span></button>
+        </div>
+        <div class="pending" id="pending" hidden>
+          <div class="main"><b>Waiting for Ayden</b><span id="pending-msg"></span></div>
+          <button class="btn" id="cancel">Cancel</button>
+        </div>
+        <button class="need" id="need">I need Ayden now</button>
+      </div>
+      <div class="panel">
+        <h2>Your asks</h2>
+        <div id="history"><p class="page-sub">Nothing asked yet.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- MUSIC -->
+  <section id="tab-music" hidden>
+    <div class="panel" id="music-off">
+      <h2>Music</h2>
+      <p class="page-sub">Spotify isn't connected on the truck yet. Ayden can connect it from the main screen.</p>
+    </div>
+    <div id="music-on" hidden>
+      <div class="panel">
+        <div class="np">
+          <div class="cover" id="cover"><span>No cover</span></div>
+          <div style="min-width:0">
+            <div class="title" id="np-title">Nothing playing</div>
+            <div class="artist" id="np-artist"></div>
+            <div class="prog"><i id="np-fill"></i></div>
+            <div class="times"><span id="np-cur">0:00</span><span id="np-dur">0:00</span></div>
+          </div>
+        </div>
+        <div class="ctls">
+          <button class="btn" id="prev">Back</button>
+          <button class="btn primary" id="play">Play</button>
+          <button class="btn" id="next">Next</button>
+        </div>
+        <label class="page-sub" for="vol" style="display:block;margin-top:14px">Volume</label>
+        <input type="range" id="vol" min="0" max="100" value="50">
+      </div>
+      <div class="grid-2 section">
+        <div class="panel"><h2>Up next</h2><div id="queue"><p class="page-sub">Nothing queued.</p></div></div>
+        <div class="panel"><h2>Playlists</h2><div id="playlists"><p class="page-sub">Loading…</p></div></div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script src="../static/archer-live.js"></script>
+<script>
+const passengerName = 'Khloe';
+const A = Archer, $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+A.loadTheme('archer_passenger_theme');
+A.clock('clock');
+const h = new Date().getHours();
+$('hello').textContent = `${h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'}, ${passengerName}`;
+
+// ── Tabs ──
+document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
+  document.querySelectorAll('[data-tab]').forEach(x => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
+  $('tab-ride').hidden = b.dataset.tab !== 'ride';
+  $('tab-music').hidden = b.dataset.tab !== 'music';
+  if (b.dataset.tab === 'music') spotify();
+});
+
+// ── Live ──
+let speedNow = 0;
+const WORD = {good: 'Running fine', cold: 'Warming up', caution: 'Keep an eye on it', alarm: 'Needs attention'};
+A.start((d, settled) => {
+  const n = A.num;
+  speedNow = n(d.speed) || 0;
+  $('speed').textContent = n(d.speed) == null ? '-' : Math.round(speedNow);
+  $('range').textContent = n(d.fuel_range) > 0 ? Math.round(n(d.fuel_range)) : '-';
+  const wx = typeof d.weather === 'string' ? d.weather.match(/(-?\d+)\s*°?\s*F?\s*(.*)/i) : null;
+  $('out').textContent = wx ? wx[1] + '°' : '-';
+  $('out-s').textContent = wx && wx[2] ? wx[2].trim() : '';
+  const w = A.worst(settled), cool = A.judge('coolant', settled);
+  const state = w ? w.state : (cool.state === 'cold' ? 'cold' : (A.value.coolant == null ? null : 'good'));
+  $('health').textContent = state ? WORD[state] : '-';
+  $('health').className = 'live ' + (state && state !== 'good' ? 'st-' + state : '');
+  $('health-s').textContent = w ? `${A.READINGS[w.key].name}` : '';
+  if (!pendingId && d.archer_msg) $('archer-msg').textContent = String(d.archer_msg);
+}, 2000);
+
+// ── Asks: each one is a request Ayden answers on the main screen ──
+const ASKS = {
+  gas: 'wants to stop for gas', music: 'wants the music louder', exhaust: 'wants you to open the exhaust',
+  sport: 'is requesting Sport mode', comfort: 'is requesting Comfort mode', eco: 'is requesting Eco mode',
+};
+const LABEL = {gas: 'Stop for gas', music: 'Music louder', exhaust: 'Open the exhaust', sport: 'Sport mode', comfort: 'Comfort mode', eco: 'Eco mode', need: 'I need Ayden now'};
+let pendingId = null, pendingType = null, pollTimer = null, giveUp = null;
+const history = [];
+function record(type, outcome) {
+  history.unshift({type, outcome, at: new Date()});
+  if (history.length > 12) history.pop();
+  const cls = {Yes: 'st-good', No: 'st-caution'};
+  $('history').innerHTML = history.map(x => `<div class="list-row"><div class="main"><b>${esc(LABEL[x.type])}</b><span>${x.at.toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'})}</span></div><div class="${cls[x.outcome] || ''}" style="font-weight:500">${esc(x.outcome)}</div></div>`).join('');
+}
+function setBusy(on, text) {
+  $('pending').hidden = !on;
+  $('pending-msg').textContent = text || '';
+  document.querySelectorAll('[data-ask]').forEach(b => { b.disabled = on; b.setAttribute('aria-disabled', on ? 'true' : 'false'); });
+}
+async function notify(message) {
+  try { const r = await A.post('/notify_tier1', {from: passengerName, message, speed: Math.round(speedNow)}); return await r.json(); }
+  catch (e) { return null; }
+}
+function finish(outcome, msg) {
+  clearInterval(pollTimer); clearTimeout(giveUp);
+  record(pendingType, outcome); pendingId = null; pendingType = null; setBusy(false);
+  $('archer-msg').textContent = msg;
+}
+async function ask(type) {
+  if (pendingId) { A.toast('Still waiting on your last ask.'); return; }
+  const res = await notify(`${passengerName} ${ASKS[type]}`);
+  if (!res || !res.id) { A.toast(res && res.error ? res.error : "Couldn't reach Archer. Try again in a moment."); return; }
+  pendingId = res.id; pendingType = type;
+  setBusy(true, LABEL[type]);
+  $('archer-msg').textContent = 'Sent. Ayden will see it on the main screen.';
+  pollTimer = setInterval(async () => {
+    try {
+      const s = await (await fetch('/tier_response_status?id=' + encodeURIComponent(res.id))).json();
+      if (s.status === 'approved') { finish('Yes', 'Ayden said yes.'); A.toast('Ayden said yes'); }
+      else if (s.status === 'denied') { finish('No', 'Ayden said not right now.'); A.toast('Ayden said not right now'); }
+    } catch (e) {}
+  }, 2000);
+  giveUp = setTimeout(() => { if (pendingId === res.id) finish('No answer', "No answer from Ayden yet. Driving may be keeping them busy."); }, 120000);
+}
+document.querySelectorAll('[data-ask]').forEach(b => b.onclick = () => ask(b.dataset.ask));
+$('cancel').onclick = async () => {
+  const id = pendingId; if (!id) return;
+  finish('Cancelled', 'Ask cancelled.');
+  A.post('/tier_cancel', {id}).catch(() => {});
+};
+$('need').onclick = async () => {
+  const b = $('need'); b.disabled = true; b.textContent = 'Sending…';
+  const res = await notify(`${passengerName} needs you now (speed ${Math.round(speedNow)} mph)`);
+  if (res && res.id) { b.textContent = 'Ayden has been told'; record('need', 'Sent'); }
+  else { b.textContent = "Couldn't send. Tap to try again"; b.disabled = false; return; }
+  setTimeout(() => { b.disabled = false; b.textContent = 'I need Ayden now'; }, 30000);
+};
+
+// ── Music ──
+let spotTimer = null, playing = false;
+const t = ms => { const s = Math.floor((ms || 0) / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+async function spotify() {
+  try {
+    const d = await (await fetch('/spotify/status')).json();
+    $('music-off').hidden = !!d.connected; $('music-on').hidden = !d.connected;
+    if (!d.connected) return;
+    nowPlaying(d);
+    if (!spotTimer) { spotTimer = setInterval(async () => { if ($('tab-music').hidden) return; try { nowPlaying(await (await fetch('/spotify/status')).json()); } catch (e) {} }, 3000); loadLists(); }
+  } catch (e) {}
+}
+function nowPlaying(d) {
+  if (!d || !d.track) return;
+  playing = !!d.playing;
+  $('np-title').textContent = d.track; $('np-artist').textContent = d.artist || '';
+  $('play').textContent = playing ? 'Pause' : 'Play';
+  $('cover').innerHTML = d.art ? `<img alt="" src="${esc(d.art)}">` : '<span>No cover</span>';
+  $('np-fill').style.width = (d.duration > 0 ? d.progress / d.duration * 100 : 0) + '%';
+  $('np-cur').textContent = t(d.progress); $('np-dur').textContent = t(d.duration);
+  if (document.activeElement !== $('vol')) $('vol').value = d.volume ?? 50;
+}
+async function loadLists() {
+  try {
+    const q = await (await fetch('/spotify/queue')).json();
+    $('queue').innerHTML = q.queue && q.queue.length ? q.queue.slice(0, 8).map(x => `<div class="list-row"><div class="main"><b>${esc(x.name)}</b><span>${esc(x.artist)}</span></div><div class="val" style="font-size:16px;color:var(--muted)">${t(x.duration)}</div></div>`).join('') : '<p class="page-sub">Nothing queued.</p>';
+  } catch (e) {}
+  try {
+    const p = await (await fetch('/spotify/playlists')).json();
+    $('playlists').innerHTML = p.playlists && p.playlists.length ? p.playlists.slice(0, 12).map((x, i) => `<div class="list-row"><div class="main"><b>${esc(x.name)}</b><span>${esc(x.tracks)} songs</span></div><button class="btn" data-pl="${i}">Play</button></div>`).join('') : '<p class="page-sub">No playlists found.</p>';
+    $('playlists').querySelectorAll('[data-pl]').forEach(b => b.onclick = async () => {
+      const x = p.playlists[+b.dataset.pl];
+      await A.post('/spotify/play_playlist', {playlist_id: x.id}); A.toast(`Playing ${x.name}`); setTimeout(spotify, 800); setTimeout(loadLists, 1500);
+    });
+  } catch (e) {}
+}
+$('play').onclick = async () => { await A.post('/spotify/' + (playing ? 'pause' : 'play')); setTimeout(spotify, 400); };
+$('next').onclick = async () => { await A.post('/spotify/next'); setTimeout(spotify, 600); setTimeout(loadLists, 1200); };
+$('prev').onclick = async () => { await A.post('/spotify/prev'); setTimeout(spotify, 600); };
+$('vol').onchange = e => A.post('/spotify/volume', {volume: parseInt(e.target.value, 10)});
+</script>
+</body>
+</html>
