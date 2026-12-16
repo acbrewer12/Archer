@@ -740,7 +740,7 @@ body.moving .turn-where { display: none; }
         </div>
         <div class="panel" style="margin-top:18px" id="hist">
           <div class="hist-head">
-            <h2>Last <span id="hist-mins">30</span> minutes</h2>
+            <h2>Last <span id="hist-mins">30</span> minutes <span class="aside" id="hist-unit">in mph</span></h2>
             <div class="segmented" id="hist-pick" role="group" aria-label="Which reading to chart" style="margin:0">
               <button data-h="speed" aria-pressed="true">Speed</button>
               <button data-h="coolant_temp" aria-pressed="false">Coolant</button>
@@ -1577,6 +1577,7 @@ function drawHistory(vals, raw, mins) {
   if (H.normal) out += `<rect class="h-band" x="0" width="${W}" y="${y(H.normal[1])}" height="${y(H.normal[0]) - y(H.normal[1])}"/>`;
   out += `<polyline class="h-line" points="${pts.map((v, i) => x(i).toFixed(1) + ',' + y(v).toFixed(1)).join(' ')}"/>`;
   $('hist-y').innerHTML = ylab;
+  $('hist-unit').textContent = 'in ' + H.unit;
   const stamp = i => raw[i] && raw[i].timestamp ? String(raw[i].timestamp).slice(0, 5) : '';
   const L = raw.length - 1;
   $('hist-x').innerHTML = [0, 0.25, 0.5, 0.75, 1].map(k => `<span style="left:${k * 100}%">${stamp(Math.round(k * L))}</span>`).join('');
@@ -1584,7 +1585,7 @@ function drawHistory(vals, raw, mins) {
   svg.setAttribute('aria-label', `${H.name} over the last ${mins} minutes`);
   const f = v => (H.dp ? v.toFixed(H.dp) : Math.round(v).toLocaleString());
   const mn = Math.min(...vals), mx = Math.max(...vals), now = vals[vals.length - 1];
-  $('hist-sum').innerHTML = `<span>Now<b>${f(now)} ${H.unit}</b></span><span>Low<b>${f(mn)}</b></span><span>High<b>${f(mx)}</b></span><span>Left side in ${H.unit}</span>${H.normal ? `<span>Shaded: normal ${H.normal[0]} to ${H.normal[1]} ${H.unit}</span>` : ''}`;
+  $('hist-sum').innerHTML = `<span>Now<b>${f(now)} ${H.unit}</b></span><span>Low<b>${f(mn)}</b></span><span>High<b>${f(mx)}</b></span>${H.normal ? `<span>Shaded: normal ${H.normal[0]} to ${H.normal[1]} ${H.unit}</span>` : ''}`;
 }
 document.querySelectorAll('#hist-pick button').forEach(b => b.onclick = () => {
   histKey = b.dataset.h;
