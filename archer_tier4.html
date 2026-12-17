@@ -36,8 +36,25 @@
 .log { max-height: 260px; overflow-y: auto; }
 body.moving .log-panel, body.moving .about { display: none; }
 body.moving .speed-num .num { font-size: 176px; }
+.vitals .list-row.engine { flex-wrap: wrap; }
+.vitals .rpm-wrap { flex-basis: 100%; }
+/* The log is built from text nodes, so nothing in a warning can become markup. */
+.log .list-row .main, .log .list-row .val { font-size: 16px; }
+.log .list-row .main { color: var(--text); }
+.log .list-row .val { color: var(--muted); font-family: inherit; font-weight: 500; }
+/* Offline: being over the limit was true then, not now, so that card goes
+   grey and drops its request to slow down. A truck problem keeps its colour. */
+body.offline #status.speed { background: var(--neutral-bg); }
+body.offline #status.speed .line { color: var(--faint); }
+body.offline #status-more { display: none; }
+body.offline .limit-bar .over, body.offline .rpm-bar .hi { opacity: 0.12; }
+/* Over the limit, the second line stays up while moving: it asks them to slow down. */
+body.moving #status.speed .more { display: block; }
 @media (max-width: 720px) {
   .limit { grid-template-columns: minmax(0, 1fr); }
+  /* On a phone, say it's valet mode rather than the engine spec. */
+  .topbar .who { display: block; }
+  .topbar .spec { display: none; }
   .speed-num .num { font-size: 112px; }
   body.moving .speed-num .num { font-size: 132px; }
 }
@@ -70,7 +87,7 @@ body.moving .speed-num .num { font-size: 176px; }
     </div>
     <div class="panel vitals">
       <h2>Truck</h2>
-      <div class="list-row"><div class="main">Engine<div class="rpm-bar" aria-hidden="true"><div class="hi" style="left:58.3%"></div><i id="rpm-fill"></i></div><div class="ticks" id="rpm-ticks" aria-hidden="true"></div><div class="rpm-scale" aria-hidden="true"><span>0</span><span>x1000 rpm</span><span>6</span></div></div><div class="val live"><span id="rpm">-</span><small>rpm</small></div></div>
+      <div class="list-row engine"><div class="main">Engine</div><div class="val live"><span id="rpm">-</span><small>rpm</small></div><div class="rpm-wrap"><div class="rpm-bar" aria-hidden="true"><div class="hi" style="left:58.3%"></div><i id="rpm-fill"></i></div><div class="ticks" id="rpm-ticks" aria-hidden="true"></div><div class="rpm-scale" aria-hidden="true"><span>0</span><span>x1000 rpm</span><span>6</span></div></div></div>
       <div class="list-row"><div class="main">Coolant<span class="word" id="cool-word"></span></div><div class="val live"><span id="cool">-</span><small>°F</small></div></div>
       <div class="list-row"><div class="main">Oil temp<span class="word" id="oil-word"></span></div><div class="val live"><span id="oil">-</span><small>°F</small></div></div>
       <div class="list-row"><div class="main">Battery<span class="word" id="bat-word"></span></div><div class="val live"><span id="bat">-</span><small>V</small></div></div>
@@ -102,8 +119,13 @@ let over = false, rpmHigh = false, lastWarn = '';
 function note(text, level) {
   events.unshift({text, level, at: new Date()});
   if (events.length > 40) events.pop();
-  $('log').innerHTML = events.map(e =>
-    `<div class="list-row"><div class="main"><span class="${e.level ? 'st-' + e.level : ''}" style="font-size:16px;color:${e.level ? '' : 'var(--text)'}">${e.text}</span></div><div class="val" style="font-size:16px;color:var(--muted)">${e.at.toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'})}</div></div>`).join('');
+  const log = $('log'); log.textContent = '';
+  events.forEach(e => {
+    const row = document.createElement('div'); row.className = 'list-row';
+    const main = document.createElement('div'); main.className = 'main' + (e.level ? ' st-' + e.level : ''); main.textContent = e.text;
+    const at = document.createElement('div'); at.className = 'val'; at.textContent = e.at.toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'});
+    row.append(main, at); log.appendChild(row);
+  });
 }
 
 A.loadTheme('archer_valet_theme');
@@ -144,11 +166,13 @@ A.start((d, settled) => {
     if (w.alert !== lastWarn) note(w.alert || w.word, w.state);
     lastWarn = w.alert;
   } else if (nowOver) {
-    st.className = 'status caution'; line.textContent = 'Over the 35 mph limit. Please slow down.'; more.textContent = 'This is saved for the owner.';
+    st.className = 'status caution speed'; line.textContent = 'Over the 35 mph limit.'; more.textContent = 'Please slow down. This is saved for the owner.';
     lastWarn = '';
   } else {
     st.className = 'status'; lastWarn = '';
-    line.textContent = speed > 0 ? 'Under the limit. Truck is fine.' : (cool.state === 'cold' ? 'Parked. Engine is warming up.' : 'Parked. Truck is fine.');
+    line.textContent = speed > 0 ? 'Under the limit. Truck is fine.'
+      : !(rpm > 400) ? 'Parked. Engine is off.'
+      : cool.state === 'cold' ? 'Parked. Engine is warming up.' : 'Parked. Truck is fine.';
     more.textContent = 'Valet mode keeps this truck under 35 mph.';
   }
 }, 1000);
