@@ -157,8 +157,8 @@ A.start((d, settled) => {
   $('out-s').textContent = wx && wx[2] ? wx[2].trim() : '';
   const w = A.worst(settled), cool = A.judge('coolant', settled);
   const state = w ? w.state : (cool.state === 'cold' ? 'cold' : (A.value.coolant == null ? null : 'good'));
-  $('health').textContent = state ? WORD[state] : '-';
-  $('health').className = 'live ' + (state && state !== 'good' ? 'st-' + state : '');
+  $('health').textContent = !state ? '-' : (state === 'cold' && !(A.num(d.rpm) > 400)) ? 'Engine off' : WORD[state];
+  $('health').className = 'live ' + (state && state !== 'good' && !(state === 'cold' && !(A.num(d.rpm) > 400)) ? 'st-' + state : '');
   $('health-s').textContent = w ? `${A.READINGS[w.key].name}` : '';
   if (d.archer_msg) $('archer-msg').textContent = String(d.archer_msg);
 }, 2000);
