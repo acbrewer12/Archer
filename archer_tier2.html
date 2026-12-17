@@ -17,6 +17,7 @@
 .answer { margin-top: 12px; font-size: 18px; line-height: 1.4; max-height: 8.4em; overflow-y: auto; }
 .answer:empty { display: none; }
 .answer.waiting { color: var(--muted); }
+.answer .q { display: block; color: var(--muted); font-size: 14px; margin-bottom: 2px; }
 .need { width: 100%; min-height: 64px; border-radius: var(--radius-inner); background: var(--alarm-bg); color: var(--alarm); font-weight: 600; font-size: 18px; margin-top: 12px; }
 .need[disabled] { background: var(--neutral-bg); color: var(--muted); }
 .np { display: grid; grid-template-columns: 160px minmax(0, 1fr); grid-template-areas: "cover info" "cover ctl"; column-gap: 20px; row-gap: 12px; align-items: center; }
@@ -37,7 +38,7 @@
 .music-lists .scroll.more { -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }
 .music-lists .list-row { padding: 10px 0; align-items: center; }
 .music-lists .list-row .btn { min-height: 44px; height: 44px; }
-@media (min-width: 721px) { .music-lists .panel { max-height: calc(100dvh - 396px); min-height: 170px; } }
+@media (min-width: 721px) { .music-lists .panel { max-height: calc(100dvh - 384px); min-height: 170px; } }
 .prog { height: 6px; border-radius: 3px; background: var(--track); margin-top: 16px; overflow: hidden; }
 .prog i { display: block; height: 100%; width: 0; background: var(--text); }
 .times { display: flex; justify-content: space-between; font-family: var(--gauge-face); color: var(--muted); font-size: 15px; margin-top: 4px; }
@@ -292,15 +293,17 @@ A.start((d, settled) => {
 // ── Ask Archer: typed, or spoken where the phone supports it ──
 async function askArcher(q) {
   q = q.trim(); if (!q) return;
-  const a = $('answer'); a.className = 'answer waiting'; a.textContent = 'Thinking…';
+  const a = $('answer');
+  const show = (text, cls) => { a.className = 'answer' + (cls ? ' ' + cls : ''); a.innerHTML = `<span class="q">You asked: ${esc(q)}</span>${esc(text)}`; };
+  show('Thinking…', 'waiting');
   try {
     const r = await A.post('/voice_command', {command: q});
     const d = await r.json().catch(() => ({}));
-    a.className = 'answer';
-    a.textContent = r.ok ? (d.response || 'Got it.') : (d.error || "Archer couldn't answer that from this page.");
+    const text = r.ok ? (d.response || 'Got it.') : (d.error || "Archer couldn't answer that from this page.");
+    show(text);
     a.scrollIntoView({block: 'nearest', behavior: 'smooth'});
-    if (r.ok && canSpeak && getPref('speak') === 'on') { speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(a.textContent)); }
-  } catch (e) { a.className = 'answer'; a.textContent = "Can't reach Archer right now."; }
+    if (r.ok && canSpeak && getPref('speak') === 'on') { speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(text)); }
+  } catch (e) { show("Can't reach Archer right now."); }
 }
 $('ask-form').addEventListener('submit', e => { e.preventDefault(); askArcher($('ask').value); $('ask').value = ''; });
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
