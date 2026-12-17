@@ -44,6 +44,9 @@
 .send { display: flex; gap: 10px; margin-top: 14px; }
 .send .field { flex: 1; }
 .topbar a { color: var(--text); text-decoration: none; }
+.hero .cta { margin-top: 16px; }
+.pill.planned { background: transparent; border: 1px solid var(--raised); color: var(--muted); }
+.send .btn[disabled] { opacity: .5; }
 .topbar .acct { min-height: 44px; padding: 0 16px; border-radius: 999px; background: var(--surface); display: inline-flex; align-items: center; font-weight: 500; white-space: nowrap; }
 @media (max-width: 720px) { .hero h1 { font-size: 30px; } .hero p { font-size: 16px; } }
 </style>
@@ -60,10 +63,11 @@
   <section class="hero">
     <h1>Meet Archer</h1>
     <p>A 2006 GMC Sierra 2500HD with a homemade computer that reads the engine and talks back. Ask it anything about the build.</p>
+    <button class="btn primary cta" id="jump">Ask Archer a question</button>
   </section>
 
   <div class="plate-strip" aria-label="Truck at a glance">
-    <span>GMT800</span><span>6.0L V8 LQ4</span><span>4L80E</span><span>4x4</span><span>SLT</span>
+    <span>GMT800</span><span id="chip-engine">6.0L V8 LQ4</span><span>4L80E</span><span>4x4</span><span>SLT</span>
   </div>
 
   <div class="grid-2 section">
@@ -71,7 +75,9 @@
       <h2>Build sheet</h2>
       <div class="list-row"><div class="main">Truck</div><div class="val">2006 GMC Sierra 2500HD</div></div>
       <div class="list-row"><div class="main">Platform</div><div class="val">GMT800, 3/4 ton</div></div>
-      <div class="list-row"><div class="main">Engine</div><div class="val">6.0L V8 (LQ4)</div></div>
+      <div class="list-row"><div class="main">Engine</div><div class="val" id="sheet-engine">6.0L V8 (LQ4)</div></div>
+      <div class="list-row"><div class="main">Power</div><div class="val" id="sheet-power">About 300 hp, stock</div></div>
+      <div class="list-row"><div class="main">Fuel</div><div class="val" id="sheet-fuel">Pump gas</div></div>
       <div class="list-row"><div class="main">Transmission</div><div class="val">4L80E, 4-speed auto</div></div>
       <div class="list-row"><div class="main">Drive</div><div class="val">4x4, SLT trim</div></div>
       <div class="list-row"><div class="main">Computer</div><div class="val">Archer, built at home</div></div>
@@ -89,19 +95,19 @@
     <div class="runs" id="runs"><p class="page-sub">No runs logged yet.</p></div>
   </div>
 
-  <div class="panel section">
+  <div class="panel section" id="ask-panel">
     <h2>Ask Archer</h2>
     <div class="chips" id="chips">
       <button class="btn" data-q="What mods does Archer have?">What mods?</button>
       <button class="btn" data-q="What is the build plan?">The build plan</button>
       <button class="btn" data-q="What is your best quarter mile time?">Best quarter mile</button>
       <button class="btn" data-q="What fuel does Archer run?">What fuel?</button>
-      <button class="btn" data-q="What boost does Archer make?">Boost?</button>
+      <button class="btn" data-q="How much horsepower does Archer make?">How much power?</button>
     </div>
     <div class="chat" id="chat" aria-live="polite"></div>
     <form class="send" id="send">
       <input class="field" id="q" autocomplete="off" maxlength="300" placeholder="Ask about the truck" aria-label="Your question">
-      <button class="btn primary" type="submit">Ask</button>
+      <button class="btn primary" type="submit" id="ask-btn">Ask</button>
     </form>
     <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">
       <button class="btn quiet" id="aloud" aria-pressed="false">Read answers aloud: off</button>
@@ -132,8 +138,17 @@ try { aloud = localStorage.getItem('archer_fan_aloud') === '1'; } catch (e) {}
 const PART_WORD = {installed: 'Installed', bought: 'Bought', planned: 'Planned'};
 // The build list uses two sets of words; fold both into three.
 const fanStep = st => ['installed', 'installed_truck', 'installed_engine'].includes(st) ? 'installed' : ['ordered', 'on_hand', 'purchased'].includes(st) ? 'bought' : 'planned';
+const NO_BUILD = 'The build list didn\'t load. Refresh to try again.';
 fetch('/fans/data').then(r => r.ok ? r.json() : null).then(d => {
-  if (!d) return;
+  if (!d) { $('build-detail').textContent = NO_BUILD; return; }
+  const sh = d.sheet || {};
+  if (sh.engine) {
+    const swapped = sh.phase > 1;
+    $('sheet-engine').textContent = swapped ? 'LSA 6.2L V8, supercharged' : '6.0L V8 (LQ4)';
+    $('chip-engine').textContent = swapped ? 'LSA 6.2L SC' : '6.0L V8 LQ4';
+    $('sheet-fuel').textContent = sh.fuel === 'pump gas' ? 'Pump gas' : 'E85 / flex fuel';
+    if (sh.hp_estimate) $('sheet-power').textContent = `About ${sh.hp_estimate} hp${swapped ? ', estimated' : ', stock'}`;
+  }
   const parts = (d.build_parts || []).map(p => Object.assign({}, p, {status: fanStep(p.status)})), done = parts.filter(p => p.status === 'installed').length;
   if (parts.length) {
     const pct = Math.round(done / parts.length * 100);
@@ -145,6 +160,7 @@ fetch('/fans/data').then(r => r.ok ? r.json() : null).then(d => {
       const row = document.createElement('div'); row.className = 'list-row';
       const m = document.createElement('div'); m.className = 'main'; m.textContent = p.name || 'Part';
       const pill = document.createElement('span'); pill.className = 'pill' + (p.status === 'installed' ? ' good' : '');
+      if (p.status === 'planned') pill.classList.add('planned');
       pill.textContent = PART_WORD[p.status];
       row.append(m, pill); $('parts').append(row);
     });
@@ -160,7 +176,7 @@ fetch('/fans/data').then(r => r.ok ? r.json() : null).then(d => {
     s.textContent = `${r.mph ?? '-'} mph${r.date ? ' · ' + r.date : ''}${Number(r.et) === best ? ' · best' : ''}`;
     c.append(et, s); $('runs').append(c);
   });
-}).catch(() => {});
+}).catch(() => { $('build-detail').textContent = NO_BUILD; });
 
 function likes() { fetch('/fans/stats').then(r => r.json()).then(d => { if (d.reactions) $('likes').textContent = `${d.reactions} likes`; }).catch(() => {}); }
 likes();
@@ -184,16 +200,23 @@ if (KEY) { try { history = JSON.parse(localStorage.getItem(KEY) || '[]'); } catc
 if (!history.length) add('archer', "Hi, I'm Archer. Ask me about the truck or the build.", false);
 
 async function ask(q) {
-  q = q.trim(); if (!q) return;
+  q = q.trim(); if (!q || $('ask-btn').disabled) return;
   add('you', q);
   const wait = document.createElement('div'); wait.className = 'msg archer'; wait.textContent = 'Thinking…'; $('chat').append(wait);
   let text;
-  try { const d = await (await fetch('/fans/ask', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({question: q})})).json(); text = d.response || "I'm not sure about that one."; }
+  $('ask-btn').disabled = true;
+  try {
+    const r = await fetch('/fans/ask', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({question: q})});
+    if (r.status === 429) text = "That's a lot of questions at once. Give me a minute and ask again.";
+    else { const d = await r.json(); text = d.response || "I'm not sure about that one."; }
+  }
   catch (e) { text = "I can't reach my server right now. Try again in a moment."; }
+  $('ask-btn').disabled = false;
   wait.remove(); add('archer', text);
   if (aloud && 'speechSynthesis' in window) { speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(text)); }
 }
-$('send').addEventListener('submit', e => { e.preventDefault(); ask($('q').value); $('q').value = ''; });
+$('send').addEventListener('submit', e => { e.preventDefault(); if ($('ask-btn').disabled) return; ask($('q').value); $('q').value = ''; });
+$('jump').onclick = () => { $('ask-panel').scrollIntoView({behavior: 'smooth', block: 'start'}); setTimeout(() => $('q').focus({preventScroll: true}), 400); };
 document.querySelectorAll('[data-q]').forEach(b => b.onclick = () => ask(b.dataset.q));
 const setAloud = () => { $('aloud').textContent = 'Read answers aloud: ' + (aloud ? 'on' : 'off'); $('aloud').setAttribute('aria-pressed', aloud ? 'true' : 'false'); };
 setAloud();

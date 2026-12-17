@@ -1295,6 +1295,7 @@ class TestFanPage:
         assert d['build_parts'] == [{'name': 'Test blower', 'status': 'bought'}]
         assert b'4321' not in r.data and b'secret note' not in r.data
         assert 'drag_recent_runs' in d
+        assert set(d['sheet']) == {'vehicle', 'phase', 'engine', 'fuel', 'hp_estimate'}
 
 
 # ═══════════════════════════════════════════════════════════════

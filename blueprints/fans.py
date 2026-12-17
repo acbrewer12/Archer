@@ -80,7 +80,10 @@ def fans_data():
     who aren't signed in never saw the build before this."""
     from archer import fan_build_sheet
     sheet = fan_build_sheet()
-    return jsonify({'build_parts': sheet['parts'], 'drag_recent_runs': sheet['recent_runs']})
+    return jsonify({
+        'build_parts': sheet['parts'], 'drag_recent_runs': sheet['recent_runs'],
+        'sheet': {k: sheet[k] for k in ('vehicle', 'phase', 'engine', 'fuel', 'hp_estimate')},
+    })
 
 
 @bp.route('/fans/react', methods=['POST'])
