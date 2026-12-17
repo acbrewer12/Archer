@@ -20,7 +20,12 @@
 .answer.waiting { color: var(--muted); }
 .need { width: 100%; min-height: 64px; border-radius: var(--radius-inner); background: var(--alarm-bg); color: var(--alarm); font-weight: 600; font-size: 18px; margin-top: 12px; }
 .need[disabled] { background: var(--neutral-bg); color: var(--muted); }
-.np { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 20px; align-items: center; }
+.np { display: grid; grid-template-columns: 160px minmax(0, 1fr); grid-template-areas: "cover info" "cover ctl"; column-gap: 20px; row-gap: 12px; align-items: center; }
+.np .cover { grid-area: cover; } .np .info { grid-area: info; min-width: 0; align-self: end; } .np .ctl-row { grid-area: ctl; align-self: start; }
+/* Back, Play, Next and the volume on one row, so the whole player fits the truck screen. */
+.ctl-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.ctl-row .vol { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; margin-left: 6px; }
+.ctl-row .vol label { color: var(--muted); font-size: 14px; }
 .cover { width: 160px; height: 160px; border-radius: var(--radius-inner); background: var(--raised); display: grid; place-items: center; color: var(--faint); overflow: hidden; }
 .cover img { width: 100%; height: 100%; object-fit: cover; }
 .np .title { font-size: 24px; font-weight: 600; line-height: 1.2; }
@@ -28,14 +33,14 @@
 .prog { height: 6px; border-radius: 3px; background: var(--track); margin-top: 16px; overflow: hidden; }
 .prog i { display: block; height: 100%; width: 0; background: var(--text); }
 .times { display: flex; justify-content: space-between; font-family: var(--gauge-face); color: var(--muted); font-size: 15px; margin-top: 4px; }
-.ctls { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
 input[type=range] { width: 100%; height: 48px; accent-color: var(--text); background: transparent; }
 .gear-row { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
 .gear-row .gear-strip { margin: 0; }
 .gear-word { color: var(--faint); font-size: 14px; font-weight: 500; white-space: nowrap; }
 /* The alert sits beside the question box on the truck screen, so the whole Ride page fits 600 px. */
 .ask-row { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 12px; align-items: start; }
-.ask-row .need { margin-top: 0; min-height: 56px; }
+.ask-row { align-items: stretch; }
+.ask-row .need { margin-top: 0; min-height: 48px; }
 /* Offline: questions, the alert and music all go through Archer, so they wait until it is back. */
 .offline-note { display: none; color: var(--muted); margin-top: 12px; }
 body.offline .offline-note { display: block; }
@@ -62,7 +67,10 @@ html[data-text="large"] .wrap { zoom: 1.15; }
   .topbar .who { display: block; } .topbar .spec { display: none; } .topbar .settings-btn { padding: 0 14px; }
   .ask-row { grid-template-columns: minmax(0, 1fr); }
   .gear-word { display: none; }
-  .np { grid-template-columns: 96px minmax(0, 1fr); gap: 14px; }
+  .np { grid-template-columns: 96px minmax(0, 1fr); grid-template-areas: "cover info" "ctl ctl"; column-gap: 14px; row-gap: 14px; }
+  .np .info { align-self: center; }
+  .ctl-row { flex-wrap: wrap; }
+  .ctl-row .vol { flex-basis: 100%; margin-left: 0; }
   .cover { width: 96px; height: 96px; }
   .np .title { font-size: 19px; }
   .hello { font-size: 24px; }
@@ -130,20 +138,19 @@ html[data-text="large"] .wrap { zoom: 1.15; }
       <div class="panel">
         <div class="np">
           <div class="cover" id="cover"></div>
-          <div style="min-width:0">
+          <div class="info">
             <div class="title" id="np-title">Nothing playing</div>
             <div class="artist" id="np-artist"></div>
             <div class="prog"><i id="np-fill"></i></div>
             <div class="times"><span id="np-cur">0:00</span><span id="np-dur">0:00</span></div>
           </div>
+          <div class="ctl-row">
+            <button class="btn" id="prev">Back</button>
+            <button class="btn primary" id="play">Play</button>
+            <button class="btn" id="next">Next</button>
+            <div class="vol"><label for="vol">Volume</label><input type="range" id="vol" min="0" max="100" value="50"></div>
+          </div>
         </div>
-        <div class="ctls">
-          <button class="btn" id="prev">Back</button>
-          <button class="btn primary" id="play">Play</button>
-          <button class="btn" id="next">Next</button>
-        </div>
-        <label class="page-sub" for="vol" style="display:block;margin-top:14px">Volume</label>
-        <input type="range" id="vol" min="0" max="100" value="50">
       </div>
       <div class="grid-2 section">
         <div class="panel"><h2>Up next</h2><div id="queue"><p class="page-sub">Nothing queued.</p></div></div>
