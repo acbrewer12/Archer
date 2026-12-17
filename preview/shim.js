@@ -43,9 +43,10 @@
     if (path.endsWith('/sensor_history')) return json(history(new URL(url, location.href).searchParams.get('sensor')));
     if (path.endsWith('/trip_stats')) return json({trip_time_minutes: 34, avg_speed_mph: 41, max_speed_mph: 63, hard_braking_events: 1});
     if (path.endsWith('/csrf_token')) return json({token: 'preview'});
-    if (path.endsWith('/spotify/status')) return json({connected: true, track: 'Long Way Home', artist: 'Sample Artist', playing: true, progress: 74000, duration: 212000, volume: 60});
-    if (path.endsWith('/spotify/queue')) return json({queue: [{name: 'Back Roads', artist: 'Sample Band', duration: 198000}, {name: 'Night Drive', artist: 'Another Artist', duration: 241000}]});
-    if (path.endsWith('/spotify/playlists')) return json({playlists: [{id: '1', name: 'Truck songs', tracks: 48}, {id: '2', name: 'Road trip', tracks: 112}]});
+    const long = h.includes('long'), nospot = h.includes('nospot');
+    if (path.endsWith('/spotify/status')) return json(nospot ? {connected: false} : {connected: true, track: long ? 'A Really Long Song Title That Keeps Going (Live From The Back Forty)' : 'Long Way Home', artist: long ? 'The Sample Artist Band featuring Somebody Else' : 'Sample Artist', playing: true, progress: 74000, duration: 212000, volume: 60});
+    if (path.endsWith('/spotify/queue')) return json({queue: long ? Array.from({length: 8}, (_, i) => ({name: 'Queued song ' + (i + 1), artist: 'Sample Band', duration: 180000 + i * 7000})) : [{name: 'Back Roads', artist: 'Sample Band', duration: 198000}, {name: 'Night Drive', artist: 'Another Artist', duration: 241000}]});
+    if (path.endsWith('/spotify/playlists')) return json({playlists: long ? Array.from({length: 12}, (_, i) => ({id: String(i), name: 'Playlist ' + (i + 1), tracks: 20 + i * 9})) : [{id: '1', name: 'Truck songs', tracks: 48}, {id: '2', name: 'Road trip', tracks: 112}]});
     if (path.endsWith('/fans/stats')) return json({reactions: 37, questions_total: 210});
     if (path.endsWith('/notify_tier1')) return json({ok: true, id: 'n1'});
     if (path.endsWith('/tier_response_status')) return json({status: 'pending'});
