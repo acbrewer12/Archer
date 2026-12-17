@@ -26,16 +26,37 @@
 .answer.waiting { color: var(--muted); }
 .ask-hint { color: var(--faint); font-size: 14px; margin-top: 10px; }
 @media (max-width: 720px) { .health .val { font-size: 24px; } }
+/* Who is looking: their own name (or Family) in the top bar, and a Settings
+   button for the few things that are theirs to choose. */
+.topbar .who { color: var(--muted); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.topbar .settings-btn { height: 48px; padding: 0 18px; border-radius: 999px; background: var(--surface); color: var(--text); font-weight: 500; flex: none; }
+@media (max-width: 720px) { .topbar .who { display: block; } .topbar .spec { display: none; } .topbar .settings-btn { padding: 0 14px; } }
+/* Larger text for anyone who wants it. zoom reflows the page, so nothing overlaps. */
+html[data-text="large"] .wrap { zoom: 1.15; }
+.sheet-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.6); display: grid; place-items: center; z-index: 20; padding: 16px; }
+.sheet { width: min(520px, 100%); max-height: 100%; overflow-y: auto; scrollbar-width: none; background: var(--surface); border-radius: var(--radius); padding: var(--pad); }
+.sheet::-webkit-scrollbar { display: none; }
+.sheet h2 { font-size: 22px; font-weight: 600; margin-bottom: 4px; }
+.sheet h2:focus { outline: none; }
+.sheet .intro { color: var(--muted); font-size: 14px; margin-bottom: 8px; }
+.setting { padding: 14px 0; border-top: 1px solid var(--raised); }
+.setting .label { font-weight: 500; display: block; }
+.setting .desc { color: var(--muted); font-size: 14px; }
+.setting .field { margin-top: 10px; }
+.setting .segmented { margin-top: 10px; background: var(--ground); }
+.sheet-actions { position: sticky; bottom: calc(-1 * var(--pad)); background: var(--surface); padding: 12px 0 var(--pad); margin-bottom: calc(-1 * var(--pad)); display: flex; justify-content: flex-end; }
+
 </style>
 </head>
 <body>
 <div class="wrap">
   <header class="topbar">
     <div class="brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3 3 20h18L12 3Z"/><path d="M8 15h8"/></svg>Archer</div>
-    <div class="who" id="vehicle">2006 GMC SIERRA 2500HD</div>
+    <div class="who" id="who">Family</div>
     <span class="spec">6.0L V8 · 4L80E · 4x4</span>
     <div class="spacer"></div>
     <div class="clock" id="clock">--:--</div>
+    <button class="settings-btn hide-moving" id="settings-btn" type="button">Settings</button>
   </header>
 
   <div class="offline-strip" role="status"></div>
@@ -65,7 +86,7 @@
       <h2>Ask Archer</h2>
       <form class="ask" id="ask-form">
         <label for="ask" hidden>Question for Archer</label>
-        <input class="field" id="ask" autocomplete="off" placeholder="How far to the next gas station?" maxlength="200">
+        <input class="field" id="ask" autocomplete="off" placeholder="Ask about the truck" maxlength="200">
         <button class="btn" type="button" id="speak" hidden>Speak</button>
         <button class="btn primary" type="submit">Ask</button>
       </form>
@@ -74,13 +95,42 @@
     </div>
   </div>
 
-  <div class="section hide-moving" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
-    <span class="page-sub" style="margin:0">Screen</span>
-    <div class="segmented" role="group" aria-label="Screen colours">
-      <button data-theme-btn="dark" onclick="Archer.setTheme('dark','archer_family_theme')">Dark</button>
-      <button data-theme-btn="day" onclick="Archer.setTheme('day','archer_family_theme')">Day</button>
-      <button data-theme-btn="night" onclick="Archer.setTheme('night','archer_family_theme')">Night</button>
+</div>
+
+<div class="sheet-backdrop" id="sheet" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+    <h2 id="sheet-title" tabindex="-1">Your settings</h2>
+    <p class="intro">Saved on this phone only.</p>
+    <div class="setting">
+      <label class="label" for="set-name">Your name</label>
+      <div class="desc">Shown at the top of this page.</div>
+      <input class="field" id="set-name" autocomplete="given-name" maxlength="24" placeholder="Family">
     </div>
+    <div class="setting">
+      <div class="label">Text size</div>
+      <div class="segmented" role="group" aria-label="Text size">
+        <button type="button" data-text-btn="normal">Normal</button>
+        <button type="button" data-text-btn="large">Larger</button>
+      </div>
+    </div>
+    <div class="setting">
+      <div class="label">Screen</div>
+      <div class="desc">Day for sunlight, Night for a dim, warm screen.</div>
+      <div class="segmented" role="group" aria-label="Screen colours">
+        <button type="button" data-theme-btn="dark">Dark</button>
+        <button type="button" data-theme-btn="day">Day</button>
+        <button type="button" data-theme-btn="night">Night</button>
+      </div>
+    </div>
+    <div class="setting" id="speak-setting" hidden>
+      <div class="label">Read answers out loud</div>
+      <div class="desc">Archer says its answer as well as showing it.</div>
+      <div class="segmented" role="group" aria-label="Read answers out loud">
+        <button type="button" data-speak-btn="off">Off</button>
+        <button type="button" data-speak-btn="on">On</button>
+      </div>
+    </div>
+    <div class="sheet-actions"><button class="btn primary" type="button" id="sheet-done">Done</button></div>
   </div>
 </div>
 
@@ -88,15 +138,47 @@
 <script>
 const A = Archer, $ = id => document.getElementById(id);
 A.loadTheme('archer_family_theme');
+
+// Personal settings. They stay in this phone's storage: nothing is sent to the truck.
+const PREF = {name: 'archer_family_name', text: 'archer_family_text', speak: 'archer_family_speak'};
+const getPref = k => { try { return localStorage.getItem(PREF[k]) || ''; } catch (e) { return ''; } };
+const setPref = (k, v) => { try { v ? localStorage.setItem(PREF[k], v) : localStorage.removeItem(PREF[k]); } catch (e) {} };
+const canSpeak = 'speechSynthesis' in window && typeof SpeechSynthesisUtterance === 'function';
+function showName() { const nm = getPref('name'); $('who').textContent = nm || 'Family'; document.title = nm ? `Archer · ${nm}` : 'Archer · Family'; }
+function setText(size) {
+  size = size === 'large' ? 'large' : 'normal'; setPref('text', size === 'large' ? 'large' : '');
+  document.documentElement.dataset.text = size;
+  document.querySelectorAll('[data-text-btn]').forEach(b => b.setAttribute('aria-pressed', b.dataset.textBtn === size ? 'true' : 'false'));
+}
+function setSpeak(on) {
+  setPref('speak', on ? 'on' : '');
+  document.querySelectorAll('[data-speak-btn]').forEach(b => b.setAttribute('aria-pressed', (b.dataset.speakBtn === 'on') === on ? 'true' : 'false'));
+  if (!on && canSpeak) speechSynthesis.cancel();
+}
+showName(); setText(getPref('text')); setSpeak(getPref('speak') === 'on');
+$('speak-setting').hidden = !canSpeak;
+$('set-name').addEventListener('input', e => { setPref('name', e.target.value.replace(/\s+/g, ' ').trim().slice(0, 24)); showName(); });
+document.querySelectorAll('[data-text-btn]').forEach(b => b.onclick = () => setText(b.dataset.textBtn));
+document.querySelectorAll('[data-theme-btn]').forEach(b => b.onclick = () => A.setTheme(b.dataset.themeBtn, 'archer_family_theme'));
+document.querySelectorAll('[data-speak-btn]').forEach(b => b.onclick = () => setSpeak(b.dataset.speakBtn === 'on'));
+function openSheet() {
+  $('set-name').value = getPref('name');
+  $('sheet').hidden = false; $('sheet').querySelector('.sheet').scrollTop = 0; $('sheet-title').focus({preventScroll: true});
+}
+function closeSheet() { $('sheet').hidden = true; $('settings-btn').focus(); }
+$('settings-btn').addEventListener('click', openSheet);
+$('sheet-done').addEventListener('click', closeSheet);
+$('sheet').addEventListener('click', e => { if (e.target === $('sheet')) closeSheet(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('sheet').hidden) closeSheet(); });
 A.clock('clock');
 [['coolant', 'cool'], ['oilTemp', 'oil'], ['transTemp', 'trans'], ['battery', 'bat']].forEach(([k, id]) => { A.bandNormal(k, $(id + '-n')); A.scaleFor(k, $(id + '-b')); });
 A.ticks($('fuel-band'), 0, 100, 25, ['E', 'F']);
 
 // Friendlier words than the Owner page, same thresholds underneath.
-const FRIENDLY = {good: 'All good', cold: 'Warming up', caution: 'Keep an eye on it', alarm: 'Needs attention', off: ''};
+const FRIENDLY = {good: 'All good', caution: 'Keep an eye on it', alarm: 'Needs attention', off: ''};
 
 A.start((d, settled) => {
-  const n = A.num;
+  const n = A.num, engineOn = n(d.rpm) > 400;
   $('speed').textContent = n(d.speed) == null ? '-' : Math.round(n(d.speed));
   $('range').textContent = n(d.fuel_range) > 0 ? Math.round(n(d.fuel_range)) : '-';
   A.fuelMark($('fuel-m'), n(d.fuel_pct), d.fuel_low);
@@ -108,7 +190,7 @@ A.start((d, settled) => {
   const js = {};
   [['coolant', 'cool'], ['oilTemp', 'oil'], ['transTemp', 'trans'], ['battery', 'bat']].forEach(([k, id]) => {
     js[k] = A.showVital(k, settled, {value: id, mark: id + '-m'});
-    const w = $(id + '-w'); w.textContent = FRIENDLY[js[k].state] || js[k].word; w.className = 'word st-' + js[k].state;
+    const w = $(id + '-w'); w.textContent = js[k].state === 'cold' ? (engineOn ? 'Warming up' : 'Cold') : (FRIENDLY[js[k].state] || js[k].word); w.className = 'word st-' + js[k].state;
   });
 
   const faults = n(d.fault_count);
@@ -130,7 +212,7 @@ A.start((d, settled) => {
   } else {
     st.className = 'status';
     const warm = js.coolant.state === 'cold';
-    $('status-line').textContent = n(d.speed) > 0 ? 'The truck is running fine.' : (warm ? 'The engine is warming up.' : 'The truck is parked and fine.');
+    $('status-line').textContent = n(d.speed) > 0 ? 'The truck is running fine.' : !engineOn ? 'The truck is parked. Engine is off.' : (warm ? 'The engine is warming up.' : 'The truck is parked and fine.');
     $('status-more').textContent = extra.length ? extra.join(' · ') : (d.archer_msg ? String(d.archer_msg) : 'Nothing needs anyone right now.');
   }
 }, 1000);
@@ -144,6 +226,7 @@ async function ask(q) {
     const d = await r.json().catch(() => ({}));
     a.className = 'answer';
     a.textContent = r.ok ? (d.response || 'Got it.') : (d.error || "Archer couldn't answer that from this page.");
+    if (r.ok && canSpeak && getPref('speak') === 'on') { speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(a.textContent)); }
   } catch (e) { a.className = 'answer'; a.textContent = "Can't reach Archer right now."; }
 }
 $('ask-form').addEventListener('submit', e => { e.preventDefault(); ask($('ask').value); $('ask').value = ''; });
