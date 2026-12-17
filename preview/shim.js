@@ -47,7 +47,7 @@
     if (path.endsWith('/spotify/status')) return json(nospot ? {connected: false} : {connected: true, track: long ? 'A Really Long Song Title That Keeps Going (Live From The Back Forty)' : 'Long Way Home', artist: long ? 'The Sample Artist Band featuring Somebody Else' : 'Sample Artist', playing: true, progress: 74000, duration: 212000, volume: 60});
     if (path.endsWith('/spotify/queue')) return json({queue: long ? Array.from({length: 8}, (_, i) => ({name: 'Queued song ' + (i + 1), artist: 'Sample Band', duration: 180000 + i * 7000})) : [{name: 'Back Roads', artist: 'Sample Band', duration: 198000}, {name: 'Night Drive', artist: 'Another Artist', duration: 241000}]});
     if (path.endsWith('/spotify/playlists')) return json({playlists: long ? Array.from({length: 12}, (_, i) => ({id: String(i), name: 'Playlist ' + (i + 1), tracks: 20 + i * 9})) : [{id: '1', name: 'Truck songs', tracks: 48}, {id: '2', name: 'Road trip', tracks: 112}]});
-    if (path.endsWith('/fans/data')) return json({build_parts: base.build_parts || [], drag_recent_runs: base.drag_recent_runs || []});
+    if (path.endsWith('/fans/data')) return h.includes('nobuild') ? Promise.reject(new Error('down')) : json({build_parts: base.build_parts || [], drag_recent_runs: base.drag_recent_runs || [], sheet: {vehicle: '2006 GMC Sierra 2500HD', phase: 1, engine: '6.0L LQ4 V8, stock and naturally aspirated', fuel: 'pump gas', hp_estimate: 300}});
     if (path.endsWith('/fans/ask')) return json({response: "I keep where the truck is private. Right now I'm a stock 6.0 with the LSA swap planned."});
     if (path.endsWith('/fans/stats')) return json({reactions: 37, questions_total: 210});
     if (path.endsWith('/notify_tier1')) return json({ok: true, id: 'n1'});
