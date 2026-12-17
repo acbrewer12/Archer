@@ -8,15 +8,16 @@
 <title>Archer · Passenger</title>
 <link rel="stylesheet" href="../static/archer-ui-preview.css">
 <style>
-/* Passenger: friendly, read-only for the truck, hands-on for music and asks.
-   Every button here either sends Ayden a request or controls the music.
+/* Passenger: friendly, read-only for the truck, hands-on for music.
+   Questions go to Archer; anything for Ayden can just be said in the cab.
    Nothing pretends to change something it can't. */
 .tabs { margin: 4px 0 16px; }
 .hello { font-size: 28px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; }
-.pending { display: flex; align-items: center; gap: 14px; margin-top: 12px; padding: 14px 18px; border-radius: var(--radius-inner); background: var(--neutral-bg); }
-.pending .main { flex: 1; min-width: 0; }
-.pending b { display: block; }
-.pending span { color: var(--muted); font-size: 14px; }
+.ask { display: flex; gap: 10px; }
+.ask .field { flex: 1; min-width: 0; }
+.answer { margin-top: 12px; font-size: 18px; line-height: 1.4; }
+.answer:empty { display: none; }
+.answer.waiting { color: var(--muted); }
 .need { width: 100%; min-height: 64px; border-radius: var(--radius-inner); background: var(--alarm-bg); color: var(--alarm); font-weight: 600; font-size: 18px; margin-top: 12px; }
 .need[disabled] { background: var(--neutral-bg); color: var(--muted); }
 .np { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 20px; align-items: center; }
@@ -74,24 +75,15 @@ input[type=range] { width: 100%; height: 48px; accent-color: var(--text); backgr
 
     <div class="grid-2 section">
       <div class="panel">
-        <h2>Ask Ayden <span class="aside">Shows on the main screen</span></h2>
-        <div class="btn-grid" id="asks">
-          <button class="btn quiet" data-ask="gas">Stop for gas<span>Or a bathroom break</span></button>
-          <button class="btn quiet" data-ask="music">Music louder<span>Turn it up</span></button>
-          <button class="btn quiet" data-ask="sport">Sport mode<span>Sharper throttle</span></button>
-          <button class="btn quiet" data-ask="comfort">Comfort mode<span>Smoother ride</span></button>
-          <button class="btn quiet" data-ask="exhaust">Open the exhaust<span>Louder</span></button>
-          <button class="btn quiet" data-ask="eco">Eco mode<span>Save fuel</span></button>
-        </div>
-        <div class="pending" id="pending" hidden>
-          <div class="main"><b>Waiting for Ayden</b><span id="pending-msg"></span></div>
-          <button class="btn" id="cancel">Cancel</button>
-        </div>
+        <h2>Ask Archer</h2>
+        <form class="ask" id="ask-form">
+          <label for="ask" hidden>Question for Archer</label>
+          <input class="field" id="ask" autocomplete="off" placeholder="Ask about the truck" maxlength="200">
+          <button class="btn" type="button" id="speak" hidden>Speak</button>
+          <button class="btn primary" type="submit">Ask</button>
+        </form>
+        <div class="answer" id="answer" aria-live="polite"></div>
         <button class="need" id="need">I need Ayden now</button>
-      </div>
-      <div class="panel">
-        <h2>Your asks</h2>
-        <div id="history"><p class="page-sub">Nothing asked yet.</p></div>
       </div>
     </div>
   </section>
@@ -168,63 +160,42 @@ A.start((d, settled) => {
   $('health').textContent = state ? WORD[state] : '-';
   $('health').className = 'live ' + (state && state !== 'good' ? 'st-' + state : '');
   $('health-s').textContent = w ? `${A.READINGS[w.key].name}` : '';
-  if (!pendingId && d.archer_msg) $('archer-msg').textContent = String(d.archer_msg);
+  if (d.archer_msg) $('archer-msg').textContent = String(d.archer_msg);
 }, 2000);
 
-// ── Asks: each one is a request Ayden answers on the main screen ──
-const ASKS = {
-  gas: 'wants to stop for gas', music: 'wants the music louder', exhaust: 'wants you to open the exhaust',
-  sport: 'is requesting Sport mode', comfort: 'is requesting Comfort mode', eco: 'is requesting Eco mode',
-};
-const LABEL = {gas: 'Stop for gas', music: 'Music louder', exhaust: 'Open the exhaust', sport: 'Sport mode', comfort: 'Comfort mode', eco: 'Eco mode', need: 'I need Ayden now'};
-let pendingId = null, pendingType = null, pollTimer = null, giveUp = null;
-const history = [];
-function record(type, outcome) {
-  history.unshift({type, outcome, at: new Date()});
-  if (history.length > 12) history.pop();
-  const cls = {Yes: 'st-good', No: 'st-caution'};
-  $('history').innerHTML = history.map(x => `<div class="list-row"><div class="main"><b>${esc(LABEL[x.type])}</b><span>${x.at.toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'})}</span></div><div class="${cls[x.outcome] || ''}" style="font-weight:500">${esc(x.outcome)}</div></div>`).join('');
+// ── Ask Archer: typed, or spoken where the phone supports it ──
+async function askArcher(q) {
+  q = q.trim(); if (!q) return;
+  const a = $('answer'); a.className = 'answer waiting'; a.textContent = 'Thinking…';
+  try {
+    const r = await A.post('/voice_command', {command: q});
+    const d = await r.json().catch(() => ({}));
+    a.className = 'answer';
+    a.textContent = r.ok ? (d.response || 'Got it.') : (d.error || "Archer couldn't answer that from this page.");
+  } catch (e) { a.className = 'answer'; a.textContent = "Can't reach Archer right now."; }
 }
-function setBusy(on, text) {
-  $('pending').hidden = !on;
-  $('pending-msg').textContent = text || '';
-  document.querySelectorAll('[data-ask]').forEach(b => { b.disabled = on; b.setAttribute('aria-disabled', on ? 'true' : 'false'); });
+$('ask-form').addEventListener('submit', e => { e.preventDefault(); askArcher($('ask').value); $('ask').value = ''; });
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (SR) {
+  const sb = $('speak'); sb.hidden = false;
+  sb.onclick = () => {
+    const rec = new SR(); rec.lang = 'en-US';
+    sb.textContent = 'Listening…';
+    rec.onresult = e => askArcher(e.results[0][0].transcript);
+    rec.onend = () => { sb.textContent = 'Speak'; };
+    rec.start();
+  };
 }
+
+// ── I need Ayden now: the one alert that still goes to the main screen ──
 async function notify(message) {
   try { const r = await A.post('/notify_tier1', {from: passengerName, message, speed: Math.round(speedNow)}); return await r.json(); }
   catch (e) { return null; }
 }
-function finish(outcome, msg) {
-  clearInterval(pollTimer); clearTimeout(giveUp);
-  record(pendingType, outcome); pendingId = null; pendingType = null; setBusy(false);
-  $('archer-msg').textContent = msg;
-}
-async function ask(type) {
-  if (pendingId) { A.toast('Still waiting on your last ask.'); return; }
-  const res = await notify(`${passengerName} ${ASKS[type]}`);
-  if (!res || !res.id) { A.toast(res && res.error ? res.error : "Couldn't reach Archer. Try again in a moment."); return; }
-  pendingId = res.id; pendingType = type;
-  setBusy(true, LABEL[type]);
-  $('archer-msg').textContent = 'Sent. Ayden will see it on the main screen.';
-  pollTimer = setInterval(async () => {
-    try {
-      const s = await (await fetch('/tier_response_status?id=' + encodeURIComponent(res.id))).json();
-      if (s.status === 'approved') { finish('Yes', 'Ayden said yes.'); A.toast('Ayden said yes'); }
-      else if (s.status === 'denied') { finish('No', 'Ayden said not right now.'); A.toast('Ayden said not right now'); }
-    } catch (e) {}
-  }, 2000);
-  giveUp = setTimeout(() => { if (pendingId === res.id) finish('No answer', "No answer from Ayden yet. Driving may be keeping them busy."); }, 120000);
-}
-document.querySelectorAll('[data-ask]').forEach(b => b.onclick = () => ask(b.dataset.ask));
-$('cancel').onclick = async () => {
-  const id = pendingId; if (!id) return;
-  finish('Cancelled', 'Ask cancelled.');
-  A.post('/tier_cancel', {id}).catch(() => {});
-};
 $('need').onclick = async () => {
   const b = $('need'); b.disabled = true; b.textContent = 'Sending…';
   const res = await notify(`${passengerName} needs you now (speed ${Math.round(speedNow)} mph)`);
-  if (res && res.id) { b.textContent = 'Ayden has been told'; record('need', 'Sent'); }
+  if (res && res.id) b.textContent = 'Ayden has been told';
   else { b.textContent = "Couldn't send. Tap to try again"; b.disabled = false; return; }
   setTimeout(() => { b.disabled = false; b.textContent = 'I need Ayden now'; }, 30000);
 };
