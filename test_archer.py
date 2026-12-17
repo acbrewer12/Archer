@@ -1258,6 +1258,44 @@ class TestFanPage:
         r = client.get('/fan')
         assert r.status_code == 200
 
+    def test_fan_chat_gets_build_sheet_only(self):
+        """The public chat must never see live or personal context."""
+        seen = {}
+        def _capture(prompt):
+            seen['prompt'] = prompt
+            return 'Stock 6.0 for now.'
+        road = next(iter(archer.road_memory))
+        with patch.object(archer, '_llm_complete', side_effect=_capture), \
+             patch.object(archer, 'current_road', road), \
+             patch.object(archer, 'current_profile', 'girlfriend'), \
+             patch.dict(archer.truck_state, {'speed': 123}):
+            r = client.post('/fans/ask', json={'question': 'Where is the truck right now?'})
+        assert r.status_code == 200
+        assert r.get_json()['response'] == 'Stock 6.0 for now.'
+        prompt = seen['prompt']
+        assert 'Build sheet:' in prompt
+        assert 'Salem' not in prompt
+        assert archer.road_memory[road]['name'] not in prompt
+        assert '123' not in prompt
+        assert 'Current driver' not in prompt
+        assert 'Girlfriend' not in prompt
+
+    def test_fan_chat_fallback_keeps_location_private(self):
+        with patch.object(archer, '_llm_complete', return_value=None):
+            r = client.post('/fans/ask', json={'question': 'what town do you live in'})
+        assert 'private' in r.get_json()['response']
+
+    def test_fans_data_is_public_and_trimmed(self):
+        part = {'name': 'Test blower', 'cost': 4321, 'category': 'engine',
+                'status': 'on_hand', 'date': 'today', 'notes': 'secret note'}
+        with patch.dict(archer.build_tracker, {'parts': [part]}):
+            r = client.get('/fans/data')
+        assert r.status_code == 200
+        d = r.get_json()
+        assert d['build_parts'] == [{'name': 'Test blower', 'status': 'bought'}]
+        assert b'4321' not in r.data and b'secret note' not in r.data
+        assert 'drag_recent_runs' in d
+
 
 # ═══════════════════════════════════════════════════════════════
 # 20. /boot initialization page

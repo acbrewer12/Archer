@@ -60,13 +60,27 @@ def fans_ask():
         question = (data.get('question') or data.get('command') or '').strip()
         if not question:
             return jsonify({'response': 'Ask me something about Archer!'})
-        from archer import ask_archer
+        # Public page: answer from the build sheet only, never the live
+        # truck context (location, road, speed, driver) that ask_archer uses.
+        from archer import ask_archer_public
         with _fan_questions_lock:
             _fan_questions_total += 1
-        response = ask_archer(question)
+        response = ask_archer_public(question[:300])
         return jsonify({'response': response or "I'm not sure about that one."})
     except Exception:
         return jsonify({'response': 'Give me a second.'})
+
+
+@bp.route('/fans/data')
+@_limiter.limit('30 per minute')
+def fans_data():
+    """Public build progress and recent drag runs for the fan page.
+    Part names and status only, and each run's time, speed and date: no costs,
+    notes, location or live readings. /display_data needs sign-in, so fans
+    who aren't signed in never saw the build before this."""
+    from archer import fan_build_sheet
+    sheet = fan_build_sheet()
+    return jsonify({'build_parts': sheet['parts'], 'drag_recent_runs': sheet['recent_runs']})
 
 
 @bp.route('/fans/react', methods=['POST'])
