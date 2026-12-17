@@ -195,6 +195,7 @@ function add(role, text, save = true) {
     m.append(like);
   }
   $('chat').append(m); $('chat').scrollTop = $('chat').scrollHeight;
+  if (save && role === 'archer') $('send').scrollIntoView({behavior: 'smooth', block: 'nearest'});
   if (save) { history.push({role, text}); if (KEY) try { localStorage.setItem(KEY, JSON.stringify(history.slice(-60))); } catch (e) {} }
 }
 if (KEY) { try { history = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { history = []; } history.forEach(h => add(h.role, h.text, false)); }
