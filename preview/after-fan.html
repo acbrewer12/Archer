@@ -140,8 +140,9 @@ const PART_WORD = {installed: 'Installed', bought: 'Bought', planned: 'Planned'}
 // The build list uses two sets of words; fold both into three.
 const fanStep = st => ['installed', 'installed_truck', 'installed_engine'].includes(st) ? 'installed' : ['ordered', 'on_hand', 'purchased'].includes(st) ? 'bought' : 'planned';
 const NO_BUILD = 'The build list didn\'t load. Refresh to try again.';
+const noData = () => { $('build-detail').textContent = NO_BUILD; $('runs').innerHTML = '<p class="page-sub">Runs didn\'t load. Refresh to try again.</p>'; };
 fetch('/fans/data').then(r => r.ok ? r.json() : null).then(d => {
-  if (!d) { $('build-detail').textContent = NO_BUILD; return; }
+  if (!d) { noData(); return; }
   const sh = d.sheet || {};
   if (sh.engine) {
     const swapped = sh.phase > 1;
@@ -177,7 +178,7 @@ fetch('/fans/data').then(r => r.ok ? r.json() : null).then(d => {
     s.textContent = `${r.mph ?? '-'} mph${r.date ? ' · ' + r.date : ''}${Number(r.et) === best ? ' · best' : ''}`;
     c.append(et, s); $('runs').append(c);
   });
-}).catch(() => { $('build-detail').textContent = NO_BUILD; });
+}).catch(noData);
 
 function likes() { fetch('/fans/stats').then(r => r.json()).then(d => { if (d.reactions) $('likes').textContent = `${d.reactions} likes`; }).catch(() => {}); }
 likes();
