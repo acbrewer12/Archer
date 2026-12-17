@@ -43,7 +43,10 @@ input[type=range] { width: 100%; height: 48px; accent-color: var(--text); backgr
 /* Offline: questions, the alert and music all go through Archer, so they wait until it is back. */
 .offline-note { display: none; color: var(--muted); margin-top: 12px; }
 body.offline .offline-note { display: block; }
-body.offline .ask, body.offline .need, body.offline #music-on { opacity: 0.4; pointer-events: none; }
+body.offline .ask-row { display: none; }
+body.offline .offline-note { margin-top: 4px; }
+body.offline #music-on { opacity: 0.4; pointer-events: none; }
+body.offline #music-offline { margin: 0 0 12px; }
 body.offline .answer { display: none; }
 .cover svg { width: 44%; height: 44%; }
 /* Who is looking: their own name (or Passenger), and a Settings button for the few things that are theirs. */
