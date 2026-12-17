@@ -14,7 +14,7 @@
 .hello { font-size: 28px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; }
 .ask { display: flex; gap: 10px; }
 .ask .field { flex: 1; min-width: 0; }
-.answer { margin-top: 12px; font-size: 18px; line-height: 1.4; }
+.answer { margin-top: 12px; font-size: 18px; line-height: 1.4; max-height: 8.4em; overflow-y: auto; }
 .answer:empty { display: none; }
 .answer.waiting { color: var(--muted); }
 .need { width: 100%; min-height: 64px; border-radius: var(--radius-inner); background: var(--alarm-bg); color: var(--alarm); font-weight: 600; font-size: 18px; margin-top: 12px; }
@@ -31,8 +31,13 @@
 .np .artist { color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Up next and Playlists scroll inside their own cards, so the player never leaves the truck screen. */
 .music-lists .panel { display: flex; flex-direction: column; min-height: 0; }
-.music-lists .scroll { overflow-y: auto; min-height: 0; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--raised) transparent; }
-@media (min-width: 721px) { .music-lists .panel { max-height: calc(100dvh - 380px); min-height: 180px; } }
+.music-lists .scroll { overflow-y: auto; min-height: 0; overscroll-behavior: contain; scrollbar-width: none; }
+.music-lists .scroll::-webkit-scrollbar { display: none; }
+/* A soft fade at the bottom says there is more to scroll to. */
+.music-lists .scroll.more { -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }
+.music-lists .list-row { padding: 10px 0; align-items: center; }
+.music-lists .list-row .btn { min-height: 44px; height: 44px; }
+@media (min-width: 721px) { .music-lists .panel { max-height: calc(100dvh - 396px); min-height: 170px; } }
 .prog { height: 6px; border-radius: 3px; background: var(--track); margin-top: 16px; overflow: hidden; }
 .prog i { display: block; height: 100%; width: 0; background: var(--text); }
 .times { display: flex; justify-content: space-between; font-family: var(--gauge-face); color: var(--muted); font-size: 15px; margin-top: 4px; }
@@ -293,6 +298,7 @@ async function askArcher(q) {
     const d = await r.json().catch(() => ({}));
     a.className = 'answer';
     a.textContent = r.ok ? (d.response || 'Got it.') : (d.error || "Archer couldn't answer that from this page.");
+    a.scrollIntoView({block: 'nearest', behavior: 'smooth'});
     if (r.ok && canSpeak && getPref('speak') === 'on') { speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(a.textContent)); }
   } catch (e) { a.className = 'answer'; a.textContent = "Can't reach Archer right now."; }
 }
@@ -346,6 +352,9 @@ function nowPlaying(d) {
   $('np-cur').textContent = t(d.progress); $('np-dur').textContent = t(d.duration);
   if (document.activeElement !== $('vol')) $('vol').value = d.volume ?? 50;
 }
+function fades() { document.querySelectorAll('.music-lists .scroll').forEach(el => el.classList.toggle('more', el.scrollTop + el.clientHeight < el.scrollHeight - 4)); }
+document.querySelectorAll('.music-lists .scroll').forEach(el => el.addEventListener('scroll', fades, {passive: true}));
+addEventListener('resize', fades);
 async function loadLists() {
   try {
     const q = await (await fetch('/spotify/queue')).json();
@@ -359,6 +368,7 @@ async function loadLists() {
       await A.post('/spotify/play_playlist', {playlist_id: x.id}); A.toast(`Playing ${x.name}`); setTimeout(spotify, 800); setTimeout(loadLists, 1500);
     });
   } catch (e) {}
+  fades();
 }
 $('play').onclick = async () => { await A.post('/spotify/' + (playing ? 'pause' : 'play')); setTimeout(spotify, 400); };
 $('next').onclick = async () => { await A.post('/spotify/next'); setTimeout(spotify, 600); setTimeout(loadLists, 1200); };
