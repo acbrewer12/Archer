@@ -49,7 +49,7 @@
       case 'coolant':
         if (v > 220) return {state: 'alarm', word: 'Overheating', alert: `Coolant is ${f(v)}°F. Pull over when it's safe.`};
         if (v > 210) return {state: 'caution', word: 'Running hot', alert: `Coolant is ${f(v)}°F, above its normal 160 to 210°F.`};
-        if (v < 160) return {state: 'cold', word: 'Warming up'};
+        if (v < 160) return {state: 'cold', word: engOnSince ? 'Warming up' : 'Cold'};
         return {state: 'good', word: 'Normal'};
       case 'oilPsi':
         if (!settled) return {state: 'off', word: engOnSince ? 'Starting up' : 'Engine off'};
@@ -57,7 +57,7 @@
         return {state: 'good', word: 'Normal'};
       case 'transTemp':
         if (v > 220) return {state: 'caution', word: 'Running hot', alert: `Trans temp is ${f(v)}°F, above its normal 150 to 220°F.`};
-        if (v < 150) return {state: 'cold', word: 'Warming up'};
+        if (v < 150) return {state: 'cold', word: engOnSince ? 'Warming up' : 'Cold'};
         return {state: 'good', word: 'Normal'};
       case 'battery':
         if (v < 11.5) return {state: 'alarm', word: 'Very low', alert: `Battery is ${f(v)} V. The truck may not restart.`};
@@ -66,7 +66,7 @@
         return {state: 'good', word: 'Normal'};
       case 'oilTemp':
         if (v > 230) return {state: 'alarm', word: 'High', alert: `Oil temperature is ${f(v)}°F, above 230°F.`};
-        if (v < 180) return {state: 'cold', word: 'Warming up'};
+        if (v < 180) return {state: 'cold', word: engOnSince ? 'Warming up' : 'Cold'};
         return {state: 'good', word: 'Normal'};
     }
   }
