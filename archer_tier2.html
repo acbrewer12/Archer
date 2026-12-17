@@ -32,7 +32,34 @@ input[type=range] { width: 100%; height: 48px; accent-color: var(--text); backgr
 .gear-row { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
 .gear-row .gear-strip { margin: 0; }
 .gear-word { color: var(--faint); font-size: 14px; font-weight: 500; white-space: nowrap; }
+/* The alert sits beside the question box on the truck screen, so the whole Ride page fits 600 px. */
+.ask-row { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 12px; align-items: start; }
+.ask-row .need { margin-top: 0; min-height: 56px; }
+/* Offline: questions, the alert and music all go through Archer, so they wait until it is back. */
+.offline-note { display: none; color: var(--muted); margin-top: 12px; }
+body.offline .offline-note { display: block; }
+body.offline .ask, body.offline .need, body.offline #music-on { opacity: 0.4; pointer-events: none; }
+body.offline .answer { display: none; }
+.cover svg { width: 44%; height: 44%; }
+/* Who is looking: their own name (or Passenger), and a Settings button for the few things that are theirs. */
+.topbar .who { color: var(--muted); font-weight: 500; }
+.topbar .settings-btn { height: 48px; padding: 0 18px; border-radius: 999px; background: var(--surface); color: var(--text); font-weight: 500; flex: none; }
+html[data-text="large"] .wrap { zoom: 1.15; }
+.sheet-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.6); display: grid; place-items: center; z-index: 20; padding: 16px; }
+.sheet { width: min(520px, 100%); max-height: 100%; overflow-y: auto; scrollbar-width: none; background: var(--surface); border-radius: var(--radius); padding: var(--pad); }
+.sheet::-webkit-scrollbar { display: none; }
+.sheet h2 { font-size: 22px; font-weight: 600; margin-bottom: 4px; }
+.sheet h2:focus { outline: none; }
+.sheet .intro { color: var(--muted); font-size: 14px; margin-bottom: 8px; }
+.setting { padding: 14px 0; border-top: 1px solid var(--raised); }
+.setting .label { font-weight: 500; display: block; }
+.setting .desc { color: var(--muted); font-size: 14px; }
+.setting .field { margin-top: 10px; }
+.setting .segmented { margin-top: 10px; background: var(--ground); }
+.sheet-actions { position: sticky; bottom: calc(-1 * var(--pad)); background: var(--surface); padding: 12px 0 var(--pad); margin-bottom: calc(-1 * var(--pad)); display: flex; justify-content: flex-end; }
 @media (max-width: 720px) {
+  .topbar .who { display: block; } .topbar .spec { display: none; } .topbar .settings-btn { padding: 0 14px; }
+  .ask-row { grid-template-columns: minmax(0, 1fr); }
   .gear-word { display: none; }
   .np { grid-template-columns: 96px minmax(0, 1fr); gap: 14px; }
   .cover { width: 96px; height: 96px; }
@@ -45,10 +72,11 @@ input[type=range] { width: 100%; height: 48px; accent-color: var(--text); backgr
 <div class="wrap">
   <header class="topbar">
     <div class="brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3 3 20h18L12 3Z"/><path d="M8 15h8"/></svg>Archer</div>
-    <div class="who" id="vehicle">2006 GMC SIERRA 2500HD</div>
+    <div class="who" id="who">Passenger</div>
     <span class="spec">6.0L V8 · 4L80E · 4x4</span>
     <div class="spacer"></div>
     <div class="clock" id="clock">--:--</div>
+    <button class="settings-btn hide-moving" id="settings-btn" type="button">Settings</button>
   </header>
 
   <div class="offline-strip" role="status"></div>
@@ -60,7 +88,7 @@ input[type=range] { width: 100%; height: 48px; accent-color: var(--text); backgr
 
   <!-- RIDE -->
   <section id="tab-ride">
-    <div class="hello" id="hello">Hi</div>
+    <div class="hello" id="hello">Hello</div>
     <p class="page-sub" id="archer-msg" data-last-known>Archer is checking on the truck.</p>
 
     <div class="figures section">
@@ -75,14 +103,17 @@ input[type=range] { width: 100%; height: 48px; accent-color: var(--text); backgr
     <div class="section">
       <div class="panel">
         <h2>Ask Archer</h2>
-        <form class="ask" id="ask-form">
-          <label for="ask" hidden>Question for Archer</label>
-          <input class="field" id="ask" autocomplete="off" placeholder="Ask about the truck" maxlength="200">
-          <button class="btn" type="button" id="speak" hidden>Speak</button>
-          <button class="btn primary" type="submit">Ask</button>
-        </form>
+        <div class="ask-row">
+          <form class="ask" id="ask-form">
+            <label for="ask" hidden>Question for Archer</label>
+            <input class="field" id="ask" autocomplete="off" placeholder="Ask about the truck" maxlength="200">
+            <button class="btn" type="button" id="speak" hidden>Speak</button>
+            <button class="btn primary" type="submit">Ask</button>
+          </form>
+          <button class="need" id="need" type="button">I need Ayden now</button>
+        </div>
         <div class="answer" id="answer" aria-live="polite"></div>
-        <button class="need" id="need">I need Ayden now</button>
+        <p class="offline-note">Archer is offline. Questions and the alert will work again when it's back.</p>
       </div>
     </div>
   </section>
@@ -93,10 +124,11 @@ input[type=range] { width: 100%; height: 48px; accent-color: var(--text); backgr
       <h2>Music</h2>
       <p class="page-sub">Spotify isn't connected on the truck yet. Ayden can connect it from the main screen.</p>
     </div>
+    <p class="offline-note" id="music-offline">Archer is offline. Music controls will work again when it's back.</p>
     <div id="music-on" hidden>
       <div class="panel">
         <div class="np">
-          <div class="cover" id="cover"><span>No cover</span></div>
+          <div class="cover" id="cover"></div>
           <div style="min-width:0">
             <div class="title" id="np-title">Nothing playing</div>
             <div class="artist" id="np-artist"></div>
@@ -120,16 +152,91 @@ input[type=range] { width: 100%; height: 48px; accent-color: var(--text); backgr
   </section>
 </div>
 
+<div class="sheet-backdrop" id="sheet" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+    <h2 id="sheet-title" tabindex="-1">Your settings</h2>
+    <p class="intro">Saved on this phone only.</p>
+    <div class="setting">
+      <label class="label" for="set-name">Your name</label>
+      <div class="desc">Used in the greeting, and sent with "I need Ayden now".</div>
+      <input class="field" id="set-name" autocomplete="given-name" maxlength="24" placeholder="Passenger">
+    </div>
+    <div class="setting">
+      <div class="label">Text size</div>
+      <div class="segmented" role="group" aria-label="Text size">
+        <button type="button" data-text-btn="normal">Normal</button>
+        <button type="button" data-text-btn="large">Larger</button>
+      </div>
+    </div>
+    <div class="setting">
+      <div class="label">Screen</div>
+      <div class="desc">Day for sunlight, Night for a dim, warm screen.</div>
+      <div class="segmented" role="group" aria-label="Screen colours">
+        <button type="button" data-theme-btn="dark">Dark</button>
+        <button type="button" data-theme-btn="day">Day</button>
+        <button type="button" data-theme-btn="night">Night</button>
+      </div>
+    </div>
+    <div class="setting" id="speak-setting" hidden>
+      <div class="label">Read answers out loud</div>
+      <div class="desc">Archer says its answer as well as showing it.</div>
+      <div class="segmented" role="group" aria-label="Read answers out loud">
+        <button type="button" data-speak-btn="off">Off</button>
+        <button type="button" data-speak-btn="on">On</button>
+      </div>
+    </div>
+    <div class="sheet-actions"><button class="btn primary" type="button" id="sheet-done">Done</button></div>
+  </div>
+</div>
+
 <script src="/static/archer-live.js"></script>
 <script>
-const passengerName = 'Khloe';
 const A = Archer, $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 A.loadTheme('archer_passenger_theme');
 A.ticks($('fuel-band'), 0, 100, 25, ['E', 'F']);
 A.clock('clock');
-const h = new Date().getHours();
-$('hello').textContent = `${h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'}, ${passengerName}`;
+
+// Personal settings. They stay in this phone's storage: nothing is sent to the truck
+// except the name, and only when "I need Ayden now" is pressed.
+const PREF = {name: 'archer_passenger_name', text: 'archer_passenger_text', speak: 'archer_passenger_speak'};
+const getPref = k => { try { return localStorage.getItem(PREF[k]) || ''; } catch (e) { return ''; } };
+const setPref = (k, v) => { try { v ? localStorage.setItem(PREF[k], v) : localStorage.removeItem(PREF[k]); } catch (e) {} };
+const canSpeak = 'speechSynthesis' in window && typeof SpeechSynthesisUtterance === 'function';
+const myName = () => getPref('name');
+function showName() {
+  const nm = myName(), h = new Date().getHours();
+  const hi = h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+  $('hello').textContent = nm ? `${hi}, ${nm}` : hi;
+  $('who').textContent = nm || 'Passenger';
+  document.title = nm ? `Archer · ${nm}` : 'Archer · Passenger';
+}
+function setText(size) {
+  size = size === 'large' ? 'large' : 'normal'; setPref('text', size === 'large' ? 'large' : '');
+  document.documentElement.dataset.text = size;
+  document.querySelectorAll('[data-text-btn]').forEach(b => b.setAttribute('aria-pressed', b.dataset.textBtn === size ? 'true' : 'false'));
+}
+function setSpeak(on) {
+  setPref('speak', on ? 'on' : '');
+  document.querySelectorAll('[data-speak-btn]').forEach(b => b.setAttribute('aria-pressed', (b.dataset.speakBtn === 'on') === on ? 'true' : 'false'));
+  if (!on && canSpeak) speechSynthesis.cancel();
+}
+showName(); setText(getPref('text')); setSpeak(getPref('speak') === 'on');
+setInterval(showName, 60000);
+$('speak-setting').hidden = !canSpeak;
+$('set-name').addEventListener('input', e => { setPref('name', e.target.value.replace(/\s+/g, ' ').trim().slice(0, 24)); showName(); });
+document.querySelectorAll('[data-text-btn]').forEach(b => b.onclick = () => setText(b.dataset.textBtn));
+document.querySelectorAll('[data-theme-btn]').forEach(b => b.onclick = () => A.setTheme(b.dataset.themeBtn, 'archer_passenger_theme'));
+document.querySelectorAll('[data-speak-btn]').forEach(b => b.onclick = () => setSpeak(b.dataset.speakBtn === 'on'));
+function openSheet() {
+  $('set-name').value = myName();
+  $('sheet').hidden = false; $('sheet').querySelector('.sheet').scrollTop = 0; $('sheet-title').focus({preventScroll: true});
+}
+function closeSheet() { $('sheet').hidden = true; $('settings-btn').focus(); }
+$('settings-btn').addEventListener('click', openSheet);
+$('sheet-done').addEventListener('click', closeSheet);
+$('sheet').addEventListener('click', e => { if (e.target === $('sheet')) closeSheet(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('sheet').hidden) closeSheet(); });
 
 // ── Tabs ──
 document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
@@ -171,6 +278,7 @@ async function askArcher(q) {
     const d = await r.json().catch(() => ({}));
     a.className = 'answer';
     a.textContent = r.ok ? (d.response || 'Got it.') : (d.error || "Archer couldn't answer that from this page.");
+    if (r.ok && canSpeak && getPref('speak') === 'on') { speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(a.textContent)); }
   } catch (e) { a.className = 'answer'; a.textContent = "Can't reach Archer right now."; }
 }
 $('ask-form').addEventListener('submit', e => { e.preventDefault(); askArcher($('ask').value); $('ask').value = ''; });
@@ -188,12 +296,12 @@ if (SR) {
 
 // ── I need Ayden now: the one alert that still goes to the main screen ──
 async function notify(message) {
-  try { const r = await A.post('/notify_tier1', {from: passengerName, message, speed: Math.round(speedNow)}); return await r.json(); }
+  try { const r = await A.post('/notify_tier1', {from: myName() || 'Passenger', message, speed: Math.round(speedNow)}); return await r.json(); }
   catch (e) { return null; }
 }
 $('need').onclick = async () => {
   const b = $('need'); b.disabled = true; b.textContent = 'Sending…';
-  const res = await notify(`${passengerName} needs you now (speed ${Math.round(speedNow)} mph)`);
+  const res = await notify(`${myName() || 'A passenger'} needs you now (speed ${Math.round(speedNow)} mph)`);
   if (res && res.id) b.textContent = 'Ayden has been told';
   else { b.textContent = "Couldn't send. Tap to try again"; b.disabled = false; return; }
   setTimeout(() => { b.disabled = false; b.textContent = 'I need Ayden now'; }, 30000);
@@ -201,6 +309,8 @@ $('need').onclick = async () => {
 
 // ── Music ──
 let spotTimer = null, playing = false;
+const NOTE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>';
+$('cover').innerHTML = NOTE;
 const t = ms => { const s = Math.floor((ms || 0) / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 async function spotify() {
   try {
@@ -216,7 +326,7 @@ function nowPlaying(d) {
   playing = !!d.playing;
   $('np-title').textContent = d.track; $('np-artist').textContent = d.artist || '';
   $('play').textContent = playing ? 'Pause' : 'Play';
-  $('cover').innerHTML = d.art ? `<img alt="" src="${esc(d.art)}">` : '<span>No cover</span>';
+  $('cover').innerHTML = d.art ? `<img alt="" src="${esc(d.art)}">` : NOTE;
   $('np-fill').style.width = (d.duration > 0 ? d.progress / d.duration * 100 : 0) + '%';
   $('np-cur').textContent = t(d.progress); $('np-dur').textContent = t(d.duration);
   if (document.activeElement !== $('vol')) $('vol').value = d.volume ?? 50;
