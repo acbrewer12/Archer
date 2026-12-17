@@ -27,8 +27,12 @@
 .ctl-row .vol label { color: var(--muted); font-size: 14px; }
 .cover { width: 160px; height: 160px; border-radius: var(--radius-inner); background: var(--raised); display: grid; place-items: center; color: var(--faint); overflow: hidden; }
 .cover img { width: 100%; height: 100%; object-fit: cover; }
-.np .title { font-size: 24px; font-weight: 600; line-height: 1.2; }
-.np .artist { color: var(--muted); margin-top: 2px; }
+.np .title { font-size: 24px; font-weight: 600; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.np .artist { color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Up next and Playlists scroll inside their own cards, so the player never leaves the truck screen. */
+.music-lists .panel { display: flex; flex-direction: column; min-height: 0; }
+.music-lists .scroll { overflow-y: auto; min-height: 0; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--raised) transparent; }
+@media (min-width: 721px) { .music-lists .panel { max-height: calc(100dvh - 380px); min-height: 180px; } }
 .prog { height: 6px; border-radius: 3px; background: var(--track); margin-top: 16px; overflow: hidden; }
 .prog i { display: block; height: 100%; width: 0; background: var(--text); }
 .times { display: flex; justify-content: space-between; font-family: var(--gauge-face); color: var(--muted); font-size: 15px; margin-top: 4px; }
@@ -75,7 +79,7 @@ html[data-text="large"] .wrap { zoom: 1.15; }
   .ctl-row { flex-wrap: wrap; }
   .ctl-row .vol { flex-basis: 100%; margin-left: 0; }
   .cover { width: 96px; height: 96px; }
-  .np .title { font-size: 19px; }
+  .np .title { font-size: 19px; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
   .hello { font-size: 24px; }
 }
 </style>
@@ -155,9 +159,9 @@ html[data-text="large"] .wrap { zoom: 1.15; }
           </div>
         </div>
       </div>
-      <div class="grid-2 section">
-        <div class="panel"><h2>Up next</h2><div id="queue"><p class="page-sub">Nothing queued.</p></div></div>
-        <div class="panel"><h2>Playlists</h2><div id="playlists"><p class="page-sub">Loading…</p></div></div>
+      <div class="grid-2 section music-lists">
+        <div class="panel"><h2>Up next</h2><div class="scroll" id="queue"><p class="page-sub">Nothing queued.</p></div></div>
+        <div class="panel"><h2>Playlists</h2><div class="scroll" id="playlists"><p class="page-sub">Loading…</p></div></div>
       </div>
     </div>
   </section>
