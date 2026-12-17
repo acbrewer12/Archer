@@ -37,7 +37,8 @@
 .log { max-height: 260px; overflow-y: auto; }
 body.moving .log-panel, body.moving .about { display: none; }
 body.moving .speed-num .num { font-size: 176px; }
-.vitals .list-row.engine { flex-wrap: wrap; }
+.vitals .list-row.engine { flex-wrap: wrap; row-gap: 0; }
+.vitals .list-row.engine .rpm-bar { margin-top: 6px; }
 .vitals .rpm-wrap { flex-basis: 100%; }
 /* The log is built from text nodes, so nothing in a warning can become markup. */
 .log .list-row .main, .log .list-row .val { font-size: 16px; }
@@ -49,8 +50,6 @@ body.offline #status.speed { background: var(--neutral-bg); }
 body.offline #status.speed .line { color: var(--faint); }
 body.offline #status-more { display: none; }
 body.offline .limit-bar .over, body.offline .rpm-bar .hi { opacity: 0.12; }
-/* Over the limit, the second line stays up while moving: it asks them to slow down. */
-body.moving #status.speed .more { display: block; }
 @media (max-width: 720px) {
   .limit { grid-template-columns: minmax(0, 1fr); }
   /* On a phone, say it's valet mode rather than the engine spec. */
@@ -162,6 +161,8 @@ A.start((d, settled) => {
   // The status line: the most serious thing first.
   const w = A.worst(settled);
   const st = $('status'), line = $('status-line'), more = $('status-more');
+  // Over the limit, the second line stays up while moving: it asks them to slow down.
+  more.classList.toggle('hide-moving', !(nowOver && !w));
   if (w) {
     st.className = 'status ' + w.state; line.textContent = w.alert || `${A.READINGS[w.key].name}: ${w.word}`; more.textContent = 'The owner can see this too.';
     if (w.alert !== lastWarn) note(w.alert || w.word, w.state);
