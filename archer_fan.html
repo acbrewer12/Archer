@@ -132,7 +132,7 @@ try { aloud = localStorage.getItem('archer_fan_aloud') === '1'; } catch (e) {}
 const PART_WORD = {installed: 'Installed', bought: 'Bought', planned: 'Planned'};
 // The build list uses two sets of words; fold both into three.
 const fanStep = st => ['installed', 'installed_truck', 'installed_engine'].includes(st) ? 'installed' : ['ordered', 'on_hand', 'purchased'].includes(st) ? 'bought' : 'planned';
-fetch('/display_data').then(r => r.ok ? r.json() : null).then(d => {
+fetch('/fans/data').then(r => r.ok ? r.json() : null).then(d => {
   if (!d) return;
   const parts = (d.build_parts || []).map(p => Object.assign({}, p, {status: fanStep(p.status)})), done = parts.filter(p => p.status === 'installed').length;
   if (parts.length) {
