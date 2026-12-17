@@ -211,7 +211,7 @@ A.start((d, settled) => {
   } else {
     st.className = 'status';
     const warm = js.coolant.state === 'cold';
-    $('status-line').textContent = n(d.speed) > 0 ? 'The truck is running fine.' : !engineOn ? 'The truck is parked. Engine is off.' : (warm ? 'The engine is warming up.' : 'The truck is parked and fine.');
+    $('status-line').textContent = n(d.speed) > 0 ? 'The truck is running fine.' : !engineOn ? 'Parked. Engine is off.' : (warm ? 'The engine is warming up.' : 'The truck is parked and fine.');
     $('status-more').textContent = extra.length ? extra.join(' · ') : (d.archer_msg ? String(d.archer_msg) : 'Nothing needs anyone right now.');
   }
 }, 1000);
