@@ -37,6 +37,9 @@
 .log { max-height: 260px; overflow-y: auto; }
 body.moving .log-panel, body.moving .about { display: none; }
 body.moving .speed-num .num { font-size: 176px; }
+/* Moving on the 600-pixel screen: a little tighter so nothing scrolls. */
+body.moving .limit { margin-top: 10px; }
+body.moving .vitals .list-row { padding: 9px 0; }
 .vitals .list-row.engine { flex-wrap: wrap; row-gap: 0; }
 .vitals .list-row.engine .rpm-bar { margin-top: 6px; }
 .vitals .rpm-wrap { flex-basis: 100%; }
