@@ -5253,6 +5253,12 @@ class TestTroubleCodesInAnswer:
                           'light off', 'no faults detected'):
                 assert claim not in page.lower()
 
+    def test_dashboard_has_no_made_up_scores(self):
+        page = open('archer_dashboard.html', encoding='utf-8').read()
+        for made_up in ('trn = 96', 'abs = 98', 'bcm = 97', 'tpms = 99', 'nominal'):
+            assert made_up not in page
+        assert 'Math.round((eng + elec) / 2)' in page
+
     def test_cleared_codes_left_out(self):
         archer.fault_codes[0]['status'] = 'cleared'
         assert archer.codes_for_prompt() == 'P0506, pending: Idle speed low'

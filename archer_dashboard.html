@@ -520,10 +520,10 @@ html, body {
     <div class="sys-item">
       <div class="sys-row">
         <span class="sys-name">TRANSMISSION</span>
-        <span class="sys-pct good" id="sp-trn">--%</span>
+        <span class="sys-pct good" id="sp-trn" style="color:var(--text-dim)">--</span>
       </div>
       <div class="hbar"><div class="hbar-fill good" id="hb-trn" style="width:0%"></div></div>
-      <div class="sys-detail" id="sd-trn">Waiting for data</div>
+      <div class="sys-detail" id="sd-trn">Codes not read yet</div>
     </div>
 
     <div class="sys-item">
@@ -538,19 +538,19 @@ html, body {
     <div class="sys-item">
       <div class="sys-row">
         <span class="sys-name">BCM</span>
-        <span class="sys-pct good" id="sp-bcm">--%</span>
+        <span class="sys-pct good" id="sp-bcm" style="color:var(--text-dim)">--</span>
       </div>
       <div class="hbar"><div class="hbar-fill good" id="hb-bcm" style="width:0%"></div></div>
-      <div class="sys-detail" id="sd-bcm">Body control nominal</div>
+      <div class="sys-detail" id="sd-bcm">Codes not read yet</div>
     </div>
 
     <div class="sys-item">
       <div class="sys-row">
         <span class="sys-name">TPMS</span>
-        <span class="sys-pct good" id="sp-tpms">--%</span>
+        <span class="sys-pct good" id="sp-tpms" style="color:var(--text-dim)">--</span>
       </div>
       <div class="hbar"><div class="hbar-fill good" id="hb-tpms" style="width:0%"></div></div>
-      <div class="sys-detail" id="sd-tpms">Tire pressure nominal</div>
+      <div class="sys-detail" id="sd-tpms">Codes not read yet</div>
     </div>
 
     <div id="dtc-strip"></div>
@@ -984,9 +984,13 @@ function applyDisplay(d) {
   const diagFaults = document.getElementById('diag-faults');
   if (diagFaults) {
     const faults = d.active_faults || [];
-    diagFaults.innerHTML = faults.length
-      ? faults.map(f => `<div style="padding:6px 0;border-bottom:1px solid var(--border)">${f}</div>`).join('')
-      : '<span style="color:var(--text-dim)">CODES NOT READ YET</span>';
+    diagFaults.innerHTML = faults.length ? '' : '<span style="color:var(--text-dim)">CODES NOT READ YET</span>';
+    for (const f of faults) {
+      const row = document.createElement('div');
+      row.style.cssText = 'padding:6px 0;border-bottom:1px solid var(--border)';
+      row.textContent = `${f.code} (${f.status || 'active'}): ${f.desc}`;
+      diagFaults.appendChild(row);
+    }
   }
   const diagMods = document.getElementById('diag-modules');
   if (diagMods && d.module_states) {
@@ -1068,7 +1072,7 @@ function applyHealth(h) {
 
 // ── Health scores ─────────────────────────────────────────
 function computeScores(d, h) {
-  let eng = 100, trn = 96, bcm = 97, tpms = 99;
+  let eng = 100;
 
   // Engine: coolant + oil temp
   if (d.coolant != null) {
@@ -1080,7 +1084,7 @@ function computeScores(d, h) {
     if      (d.oil_temp > 265) eng -= 30;
     else if (d.oil_temp > 250) eng -= 12;
   }
-  if (h && h.active_dtc_count > 0) { eng -= h.active_dtc_count * 8; trn -= 4; }
+  if (h && h.active_dtc_count > 0) { eng -= h.active_dtc_count * 8; }
 
   // Electrical: battery voltage
   let elec = 100;
@@ -1092,18 +1096,16 @@ function computeScores(d, h) {
   }
 
   eng  = clamp(eng);
-  trn  = clamp(trn);
   elec = clamp(elec);
 
   setScore('eng',  eng,  d.coolant != null ? `Coolant ${Math.round(d.coolant)}°F` : 'No sensor data');
-  setScore('trn',  trn,  'Transmission nominal');
-  // Nothing reads the ABS module yet, so it gets no score, only logged codes.
-  const absCodes = (d.active_faults || []).filter(f => f.module === 'EBCM').length;
-  setText('sd-abs', absCodes ? `${absCodes} code${absCodes === 1 ? '' : 's'} logged` : 'Codes not read yet');
-  setScore('bcm',  bcm,  'Body control nominal');
-  setScore('tpms', tpms, 'All tires nominal');
+  // Nothing measures the health of these modules yet, so they get no score, only logged codes.
+  for (const [id, module] of [['trn', 'TCU'], ['abs', 'EBCM'], ['bcm', 'BCM'], ['tpms', 'TPMS']]) {
+    const count = (d.active_faults || []).filter(f => f.module === module).length;
+    setText('sd-' + id, count ? `${count} code${count === 1 ? '' : 's'} logged` : 'Codes not read yet');
+  }
 
-  const overall = Math.round((eng + trn + elec + bcm + tpms) / 5);
+  const overall = Math.round((eng + elec) / 2);
   const numEl = document.getElementById('overall-num');
   numEl.textContent  = overall + '%';
   numEl.style.color  = overall >= 80 ? 'var(--green2)' : overall >= 60 ? 'var(--yellow)' : 'var(--red)';
