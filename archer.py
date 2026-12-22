@@ -1911,12 +1911,22 @@ def record_spikes():
                     'rpm':          truck_state['rpm'],
                     'coolant_temp': truck_state['coolant_temp'],
                     'warning':      len(awareness['warnings_active']) > 0,
-                    'obd_mode':     'EMULATED' if USE_EMULATOR else 'LIVE',
+                    'obd_mode':     'LIVE' if get_obd_mode() == 'REAL_OBD' else 'EMULATED',
                     'stale':        _oled_stale,
                 }, _f)
         except OSError:
             pass
         time.sleep(2)
+
+def get_obd_mode():
+    """Where the readings come from: BEAMNG / REAL_OBD / EMULATED / DISCONNECTED."""
+    if beamng_state.get('connected'):
+        return 'BEAMNG'
+    if obd2_display['connected'] and obd2_display['mode'] == 'live':
+        return 'REAL_OBD'
+    if truck_state['rpm'] > 0:
+        return 'EMULATED' if USE_EMULATOR else 'REAL_OBD'
+    return 'DISCONNECTED'
 
 def get_display_data():
     return {
@@ -2023,8 +2033,7 @@ def get_display_data():
         'ltft_b1':      truck_state.get('ltft_b1'),
         'stft_b2':      truck_state.get('stft_b2'),
         'ltft_b2':      truck_state.get('ltft_b2'),
-        # OBD mode: BEAMNG / EMULATED / REAL_OBD / DISCONNECTED
-        'obd_mode': 'BEAMNG' if beamng_state.get('connected') else 'REAL_OBD' if obd2_display['connected'] and obd2_display['mode'] == 'live' else ('EMULATED' if USE_EMULATOR else 'REAL_OBD') if truck_state['rpm'] > 0 else 'DISCONNECTED',
+        'obd_mode':     get_obd_mode(),
         # Vehicle identity — null until truck is purchased
         'vehicle_make':  vehicle_config.get('make'),
         'vehicle_model': vehicle_config.get('model'),

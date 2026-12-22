@@ -5267,6 +5267,23 @@ class TestTroubleCodesInAnswer:
             with patch.dict(archer.obd2_display, mode='live', connected=True):
                 assert archer.get_display_data()['obd_mode'] == 'REAL_OBD'
 
+    @pytest.mark.parametrize('beamng,live,rpm,oled,roku', [
+        (False, True, 750, 'LIVE', 'online'),
+        (False, True, 0, 'LIVE', 'online'),
+        (False, False, 750, 'EMULATED', 'demo'),
+        (False, False, 0, 'EMULATED', 'offline'),
+        (True, False, 750, 'EMULATED', 'demo'),
+    ])
+    def test_oled_and_roku_know_when_the_truck_is_connected(self, tmp_path, beamng, live, rpm, oled, roku):
+        state = tmp_path / 'oled.json'
+        with patch.dict(archer.truck_state, rpm=rpm), patch.dict(archer.beamng_state, connected=beamng), \
+             patch.dict(archer.obd2_display, mode='live' if live else 'default', connected=live):
+            with patch.object(archer, '_OLED_STATE_FILE', str(state)), \
+                 patch.object(archer.time, 'sleep', side_effect=InterruptedError), pytest.raises(InterruptedError):
+                archer.record_spikes()   # one pass of its endless loop
+            assert json.loads(state.read_text())['obd_mode'] == oled
+            assert _authed_client(1).get('/roku/status').get_json()['status'] == roku
+
     def test_dashboard_has_no_made_up_scores(self):
         page = open('archer_dashboard.html', encoding='utf-8').read()
         for made_up in ('trn = 96', 'abs = 98', 'bcm = 97', 'tpms = 99', 'nominal', 'ALL SYSTEMS NORMAL'):
