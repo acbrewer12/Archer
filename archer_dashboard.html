@@ -1109,9 +1109,15 @@ function computeScores(d, h) {
   const numEl = document.getElementById('overall-num');
   numEl.textContent  = overall + '%';
   numEl.style.color  = overall >= 80 ? 'var(--green2)' : overall >= 60 ? 'var(--yellow)' : 'var(--red)';
-  setText('overall-msg', overall >= 80 ? 'ALL SYSTEMS NORMAL' : overall >= 60 ? 'MONITORING ACTIVE' : 'ATTENTION NEEDED');
-  document.getElementById('overall-msg').style.color =
-    overall >= 80 ? 'var(--green)' : overall >= 60 ? 'var(--yellow)' : 'var(--red)';
+  // The average can stay above 80 with hot coolant or a weak battery, so "OK"
+  // needs both to be fine by themselves (a cold engine only costs 5).
+  const measured = d.coolant != null && d.oil_temp != null && d.battery != null;
+  const [msg, color] = overall < 60 ? ['ATTENTION NEEDED', 'var(--red)']
+    : (d.active_faults || []).length ? ['CODES LOGGED', 'var(--yellow)']
+    : measured && eng >= 95 && elec === 100 ? ['ENGINE TEMPS AND BATTERY OK', 'var(--green)']
+    : ['MONITORING ACTIVE', 'var(--yellow)'];
+  setText('overall-msg', msg);
+  document.getElementById('overall-msg').style.color = color;
 }
 
 function clamp(v) { return Math.max(0, Math.min(100, Math.round(v))); }

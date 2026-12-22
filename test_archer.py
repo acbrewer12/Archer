@@ -5255,7 +5255,7 @@ class TestTroubleCodesInAnswer:
 
     def test_dashboard_has_no_made_up_scores(self):
         page = open('archer_dashboard.html', encoding='utf-8').read()
-        for made_up in ('trn = 96', 'abs = 98', 'bcm = 97', 'tpms = 99', 'nominal'):
+        for made_up in ('trn = 96', 'abs = 98', 'bcm = 97', 'tpms = 99', 'nominal', 'ALL SYSTEMS NORMAL'):
             assert made_up not in page
         assert 'Math.round((eng + elec) / 2)' in page
 
