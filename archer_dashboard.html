@@ -529,10 +529,10 @@ html, body {
     <div class="sys-item">
       <div class="sys-row">
         <span class="sys-name">ABS / ESC</span>
-        <span class="sys-pct good" id="sp-abs">--%</span>
+        <span class="sys-pct good" id="sp-abs" style="color:var(--text-dim)">--</span>
       </div>
       <div class="hbar"><div class="hbar-fill good" id="hb-abs" style="width:0%"></div></div>
-      <div class="sys-detail" id="sd-abs">No faults detected</div>
+      <div class="sys-detail" id="sd-abs">Codes not read yet</div>
     </div>
 
     <div class="sys-item">
@@ -1068,7 +1068,7 @@ function applyHealth(h) {
 
 // ── Health scores ─────────────────────────────────────────
 function computeScores(d, h) {
-  let eng = 100, trn = 96, abs = 98, bcm = 97, tpms = 99;
+  let eng = 100, trn = 96, bcm = 97, tpms = 99;
 
   // Engine: coolant + oil temp
   if (d.coolant != null) {
@@ -1097,11 +1097,13 @@ function computeScores(d, h) {
 
   setScore('eng',  eng,  d.coolant != null ? `Coolant ${Math.round(d.coolant)}°F` : 'No sensor data');
   setScore('trn',  trn,  'Transmission nominal');
-  setScore('abs',  abs,  'No faults detected');
+  // Nothing reads the ABS module yet, so it gets no score, only logged codes.
+  const absCodes = (d.active_faults || []).filter(f => f.module === 'EBCM').length;
+  setText('sd-abs', absCodes ? `${absCodes} code${absCodes === 1 ? '' : 's'} logged` : 'Codes not read yet');
   setScore('bcm',  bcm,  'Body control nominal');
   setScore('tpms', tpms, 'All tires nominal');
 
-  const overall = Math.round((eng + trn + elec + abs + bcm + tpms) / 6);
+  const overall = Math.round((eng + trn + elec + bcm + tpms) / 5);
   const numEl = document.getElementById('overall-num');
   numEl.textContent  = overall + '%';
   numEl.style.color  = overall >= 80 ? 'var(--green2)' : overall >= 60 ? 'var(--yellow)' : 'var(--red)';

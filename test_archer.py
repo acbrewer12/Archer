@@ -5246,10 +5246,11 @@ class TestTroubleCodesInAnswer:
         assert self._ask('Running clean.', question, owner=True)[0] == 'Running clean. ' + archer._CODES_UNREAD
 
     def test_dashboards_do_not_claim_there_are_no_codes(self):
-        pages = [archer.DISPLAY_HTML] + [open(p, encoding='utf-8').read() for p in ('archer_tier1.html', 'archer_dashboard.html')]
+        pages = [archer.DISPLAY_HTML] + [open(p, encoding='utf-8').read() for p in ('archer_tier1.html', 'archer_dashboard.html', 'archer_modules.html', 'archer_tier3.html')]
         for page in pages:
-            assert 'codes not read yet' in page.lower()
-            for claim in ('no active codes', 'no fault codes', 'no active fault codes'):
+            assert 'codes not read yet' in page.lower() or "can't read codes yet" in page.lower()
+            for claim in ('no active codes', 'no fault codes', 'no active fault codes', 'no codes stored',
+                          'light off', 'no faults detected'):
                 assert claim not in page.lower()
 
     def test_cleared_codes_left_out(self):

@@ -193,9 +193,9 @@ A.start((d, settled) => {
   });
 
   const faults = n(d.fault_count);
-  $('faults').textContent = faults == null ? '-' : faults ? `${faults} code${faults === 1 ? '' : 's'}` : 'Light off';
+  $('faults').textContent = faults == null ? '-' : faults ? `${faults} code${faults === 1 ? '' : 's'}` : 'Unknown';
   $('faults').className = 'live ' + (faults ? 'st-caution' : '');
-  $('faults-s').textContent = faults ? 'Ayden can see what they are' : 'No codes stored';
+  $('faults-s').textContent = faults ? 'Ayden can see what they are' : "Archer can't read codes yet";
 
   // Under the sentence: where the truck is and how smooth the drive has been.
   const extra = [];
