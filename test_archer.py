@@ -5166,5 +5166,119 @@ class TestRevokedTokenPruning:
         assert errors == []
 
 
+# ═══════════════════════════════════════════════════════════════
+# TROUBLE CODES IN THE AI ANSWER (archer.py: codes_for_prompt,
+# check_code_status, ask_archer owner=True)
+# ═══════════════════════════════════════════════════════════════
+class TestTroubleCodesInAnswer:
+    FIX = 'P0506 is pending, not stored.'
+
+    def setup_method(self):
+        self._msg = archer.last_archer_msg['text']
+        archer.fault_codes[:] = [
+            {'code': 'P0201', 'desc': 'Injector circuit, cylinder 1', 'severity': 'medium', 'status': 'stored'},
+            {'code': 'P0506', 'desc': 'Idle speed low', 'severity': 'medium', 'status': 'pending'},
+        ]
+
+    def teardown_method(self):
+        archer.fault_codes.clear()
+        archer.active_faults.clear()
+        archer.last_archer_msg['text'] = self._msg
+
+    def _ask(self, reply, **kw):
+        """Returns (answer, the prompt the model was sent)."""
+        with patch.object(archer, '_llm_complete', return_value=reply) as llm:
+            return archer.ask_archer('any codes?', **kw), llm.call_args[0][0]
+
+    def test_owner_prompt_has_the_wording(self):
+        _, prompt = self._ask('Two codes.', owner=True)
+        assert 'P0201, stored: Injector circuit, cylinder 1; P0506, pending: Idle speed low' in prompt
+
+    def test_everyone_else_gets_no_codes(self):
+        answer, prompt = self._ask('Two codes stored.')
+        assert 'P0201' not in prompt and 'P0506' not in prompt and 'Trouble codes' not in prompt
+        assert answer == 'Two codes stored.'
+
+    def test_no_codes_logged_is_not_reported_as_a_clean_truck(self):
+        archer.fault_codes.clear()
+        _, prompt = self._ask('ok then', owner=True)
+        assert "none logged. You can't read codes from the truck yet" in prompt
+
+    def test_cleared_codes_left_out(self):
+        archer.fault_codes[0]['status'] = 'cleared'
+        assert archer.codes_for_prompt() == 'P0506, pending: Idle speed low'
+
+    @pytest.mark.parametrize('answer', [
+        'There are two codes stored. P0201 is the injector circuit, and P0506 is idle speed.',
+        'There are two codes stored: P0201 and P0506.',
+        'P0201 and P0506 are both stored.',
+        'There are 2 codes stored.',
+        'Stored P0201 and P0506.',
+        'Stored P0201 for the injector and P0506 for idle speed.',
+        'There are two codes stored. P0201 is the injector, and P0506 is pending.',
+    ])
+    def test_wrong_status_corrected(self, answer):
+        assert self._ask(answer, owner=True)[0] == f'{answer} {self.FIX}'
+
+    @pytest.mark.parametrize('answer', [
+        'P0201 is stored, and P0506 is pending.',
+        'There is a stored code P0201 and a pending code P0506.',
+        'Stored P0201 and pending P0506.',
+        'P0201 and P0506 are logged.',
+        'There are two codes stored or pending, P0201 and P0506.',
+        'P0506 is pending. It is not stored yet.',
+        'There is 1 stored code, P0201.',
+        'Oil is at 195.',
+    ])
+    def test_right_answers_left_alone(self, answer):
+        assert self._ask(answer, owner=True)[0] == answer
+
+    def test_swapped_status_corrects_both(self):
+        answer, _ = self._ask('P0201 is pending and P0506 is stored.', owner=True)
+        assert answer.endswith('P0201 is stored, not pending. P0506 is pending, not stored.')
+
+    def test_body_codes_checked_too(self):
+        archer.fault_codes[1]['code'] = 'C0265'
+        answer, _ = self._ask('C0265 is stored.', owner=True)
+        assert answer == 'C0265 is stored. C0265 is pending, not stored.'
+
+    def test_active_codes_never_corrected(self):
+        for f in archer.fault_codes:
+            f['status'] = 'active'
+        assert self._ask('Two codes stored.', owner=True)[0] == 'Two codes stored.'
+
+    def test_correction_survives_the_length_cap(self):
+        answer, _ = self._ask('There are two codes stored. ' + 'word ' * 60, owner=True)
+        assert answer.endswith(self.FIX)
+
+    @pytest.mark.parametrize('tier,owner', [(1, True), (2, False), (3, False)])
+    def test_voice_command_passes_real_tier(self, tier, owner):
+        archer.last_archer_msg['text'] = 'before'
+        with patch.object(archer, 'speak'), patch.object(archer, 'handle_command', return_value=None), \
+             patch.object(archer, 'ask_archer', return_value='P0201 is stored.') as ask:
+            r = _authed_client(tier).post('/voice_command', json={'command': 'any codes?'})
+        assert r.get_json()['response'] == 'P0201 is stored.'
+        assert ask.call_args.kwargs == {'owner': owner}
+        # every tier's page shows last_archer_msg, so the owner's codes stay out of it
+        assert archer.last_archer_msg['text'] == ('before' if owner else 'P0201 is stored.')
+
+    @pytest.mark.parametrize('tier', [1, 2])
+    def test_slack_ask_passes_real_tier(self, tier):
+        with patch.object(archer, '_slack_user_tier', return_value=tier), \
+             patch.object(archer, '_slack_reply_json'), patch.object(archer.threading, 'Thread') as th:
+            archer._slack_handle_command({'user_id': 'U1', 'command': '/ask', 'text': 'any codes?', 'response_url': 'x'})
+        assert th.call_args.kwargs['args'] == ('x', 'any codes?', tier == 1)
+
+    def test_inject_status(self):
+        archer.fault_codes.clear()
+        c = _authed_client(1)
+        with patch.object(archer, 'speak'):
+            assert c.post('/modules/fault/inject', json={'code': 'P0300', 'status': 'pending'}).status_code == 200
+            assert c.post('/modules/fault/inject', json={'code': 'P0171'}).status_code == 200
+            assert c.post('/modules/fault/inject', json={'code': 'P0174', 'status': 'maybe'}).status_code == 400
+        assert [(f['code'], f['status']) for f in archer.fault_codes] == [('P0300', 'pending'), ('P0171', 'active')]
+        assert [f['status'] for f in archer.active_faults] == ['pending', 'active']
+
+
 if __name__ == '__main__':
     pytest.main([__file__, '-v'])

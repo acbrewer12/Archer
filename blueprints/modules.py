@@ -146,8 +146,11 @@ def modules_fault_inject():
     data = request.get_json() or {}
     code   = data.get('code', '').upper().strip()
     module = data.get('module', 'ECU')
+    status = data.get('status', 'active')
     if not code:
         return jsonify({'error': 'code required'}), 400
+    if status not in ('active', 'stored', 'pending'):
+        return jsonify({'error': 'status must be active, stored or pending'}), 400
 
     lookup   = _a.DTC_DATABASE.get(code)
     desc     = data.get('desc')     or (lookup[0] if lookup else f'Unknown DTC {code}')
@@ -158,10 +161,11 @@ def modules_fault_inject():
         'desc':        desc,
         'module':      module,
         'severity':    severity,
+        'status':      status,
         'injected_at': datetime.now().strftime('%H:%M:%S'),
     }
     _a.active_faults.append(entry)
-    _a.add_fault(code, desc, severity)
+    _a.add_fault(code, desc, severity, status)
     return jsonify({'ok': True, 'fault': entry, 'total': len(_a.active_faults)})
 
 

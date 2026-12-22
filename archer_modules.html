@@ -124,6 +124,13 @@ body{background:#000;color:#e0e0e0;font-family:'Share Tech Mono',monospace;font-
     </div>
   </div>
   <div id="status-bar">
+    <label class="fault-mod">ADD CODES AS
+      <select id="fault-status" style="background:#0a0a0a;border:1px solid #333;color:#aaa;font-family:inherit;font-size:10px;padding:3px">
+        <option value="active">ACTIVE</option>
+        <option value="stored">STORED</option>
+        <option value="pending">PENDING</option>
+      </select>
+    </label>
     <div id="obd-pill" class="status-pill pill-gray">OBD: EMULATED</div>
     <div id="beamng-pill" class="status-pill pill-gray">BEAMNG: OFF</div>
     <div id="gk-pill" class="status-pill pill-red">GK: LOCKED</div>
@@ -402,6 +409,7 @@ body{background:#000;color:#e0e0e0;font-family:'Share Tech Mono',monospace;font-
         <th>DESCRIPTION</th>
         <th>MODULE</th>
         <th>SEVERITY</th>
+        <th>STATUS</th>
         <th>TIME</th>
         <th></th>
       </tr>
@@ -621,6 +629,7 @@ function renderFaults(faults) {
       <td><span class="fault-desc">${f.desc}</span></td>
       <td><span class="fault-mod">${f.module||''}</span></td>
       <td><span class="${sevClass}">${(f.severity||'').toUpperCase()}</span></td>
+      <td><span class="fault-mod">${(f.status||'active').toUpperCase()}</span></td>
       <td><span class="fault-mod">${f.injected_at||''}</span></td>
       <td><button class="fault-clear-x" onclick="clearFaultCode('${f.code}')">&#x2715;</button></td>
     </tr>`;
@@ -628,14 +637,18 @@ function renderFaults(faults) {
 }
 
 // ── API CALLS ──────────────────────────────────────────────────────
+let csrfToken = '';
+(async () => { try { const r = await fetch('/csrf_token'); csrfToken = (await r.json()).token || ''; } catch (e) {} })();
+
 async function api(url, method='GET', body=null) {
-  const opts = {method, headers:{'Content-Type':'application/json'}};
+  const opts = {method, headers:{'Content-Type':'application/json', 'X-CSRF-Token': csrfToken}};
   if (body) opts.body = JSON.stringify(body);
   try { return await (await fetch(url, opts)).json(); } catch(e) { return null; }
 }
 
 async function injectFault(code, module) {
-  const res = await api('/modules/fault/inject', 'POST', {code, module});
+  const status = document.getElementById('fault-status').value;
+  const res = await api('/modules/fault/inject', 'POST', {code, module, status});
   if (res && res.ok) refreshNow();
 }
 

@@ -2033,9 +2033,67 @@ def get_display_data():
         'prndl':         truck_state.get('prndl', 'P'),
     }
 
+# ── TROUBLE CODES FOR THE AI ─────────────
+# The model tends to open with "There are two codes stored" even when one is
+# only pending, so the answer is checked in code instead of trusting the prompt.
+import re as _dtc_re
+
+_DTC           = r'\b[pbcu][0-3][0-9a-f]{3}\b'
+_DTC_OTHER     = {'stored': 'pending', 'pending': 'stored'}
+_DTC_NEUTRAL   = _dtc_re.compile(r'\b(?:stored|pending),?\s*(?:or|and|/|and/or)\s*(?:\w+ )?(?:stored|pending)\b'
+                                 r'(?!\s+(?:code\s+)?[pbcu]\d)')
+_DTC_NEGATED   = _dtc_re.compile(r"(?:\bnot|n't|\bnever|\bnone|\bno|\bnothing|\bzero)\s+(?:\w+\s+){0,2}?"
+                                 r'(?:stored|pending)\b(?:\s+(?:trouble\s+)?codes?)?')
+_DTC_SEGMENT   = _dtc_re.compile(r'(?:\b(?:stored|pending)\b(?:\s+(?:trouble\s+)?(?:codes?|one))?'
+                                 r'(?:\s+(?:is|are|a|for))?[\s:,]*)?' + _DTC)
+
+def codes_for_prompt():
+    """Ready-to-say wording for each logged code, e.g. 'P0506, pending: Idle speed low'."""
+    said = [f"{f['code']}, {f.get('status', 'active')}: {f['desc']}" for f in fault_codes
+            if f.get('status', 'active') in ('active', 'stored', 'pending')]
+    # Codes only get here by hand today, so an empty list doesn't mean a clean truck.
+    return '; '.join(said) or ("none logged. You can't read codes from the truck yet, so say that "
+                               "instead of saying there are none")
+
+def check_code_status(answer):
+    """Add 'P0506 is pending, not stored.' for each code whose status the answer got wrong."""
+    status = {f['code']: f['status'] for f in fault_codes if f.get('status') in _DTC_OTHER}
+    if not status:
+        return answer
+    low = answer.lower().replace('\u2019', "'")
+    low = _DTC_NEGATED.sub(' ', _DTC_NEUTRAL.sub(' ', low))
+    claims, wrong, last = {c: set() for c in status}, set(), None
+    for s in _dtc_re.split(r'(?<=[.!?;])\s+|\n+', low):
+        starts = list(_DTC_SEGMENT.finditer(s))
+        head = s[:_dtc_re.search(_DTC, s).start()] if starts else s
+        for word, other in _DTC_OTHER.items():
+            # "two codes stored", "stored codes" — wrong if fewer codes really are
+            group = _dtc_re.search(r'\b(?:codes|both|two|three|couple|things)\b[^.!?;:]{0,25}\b' + word
+                                   + r'\b|\b' + word + r'\b\s+(?:trouble\s+)?codes\b', head)
+            tail  = _dtc_re.search(r'\b(?:both|all)\b[^.!?;:]{0,12}\b' + word + r'\b', s)
+            claimed = 3 if group and 'three' in group.group(0) else 2
+            if (group and sum(v == word for v in status.values()) < claimed) or (tail and other in status.values()):
+                wrong |= {c for c, v in status.items() if v == other}
+        if not starts and last:   # "P0506 is idle speed. That one is pending."
+            claims[last] |= {w for w in _DTC_OTHER if _dtc_re.search(rf'\b{w}\b', s)}
+        for i, m in enumerate(starts):
+            seg  = s[m.start():starts[i + 1].start() if i + 1 < len(starts) else len(s)]
+            code = _dtc_re.search(_DTC, seg).group(0).upper()
+            last = code if code in status else None
+            said = {w for w in _DTC_OTHER if _dtc_re.search(rf'\b{w}\b', seg)}
+            if i and not said and _dtc_re.search(r'(?:,|\band)\s*$', s[:m.start()]):
+                said = carried   # "Stored P0300 and P0128" — one word covers both
+            carried = said
+            if last:
+                claims[code] |= said
+    fixes = [f'{c} is {v}, not {_DTC_OTHER[v]}.' for c, v in status.items()
+             if c in wrong or (_DTC_OTHER[v] in claims[c] and v not in claims[c])]
+    return ' '.join([answer] + fixes)
+
 # ── ASK ARCHER ───────────────────────────
 
-def ask_archer(user_input):
+def ask_archer(user_input, owner=False):
+    """owner=True only when the caller has verified Tier 1: it adds the trouble codes."""
     mood     = get_mood()
     throttle = awareness['throttle_state']
     warnings = awareness['warnings_active']
@@ -2098,6 +2156,8 @@ Truck data right now:
 - Weather: {weather['temp']}F — {weather['condition']}{warning_context}{session_context}{pb_context}{road_context}{music_context}
 - Current driver: {driver_profiles[current_profile]['name']} — Tier {driver_profiles[current_profile]['tier']}
 """
+    if owner:
+        context += f"- Trouble codes: {codes_for_prompt()}\n"
     caps = get_build_caps()
     phase = get_build_phase()
     build_ctx = f"\nVehicle: {get_vehicle_name()}"
@@ -2126,6 +2186,8 @@ Truck data right now:
         response = response.strip('"').strip("'").strip()
         if len(response) > 200:
             response = response[:200].rsplit(' ', 1)[0] + '.'
+        if owner:
+            response = check_code_status(response)
 
     return response if response and len(response) > 2 else "Yeah."
 
@@ -2508,7 +2570,7 @@ trip_log = []
 
 def save_trip():
     session_mins = round((time.time() - awareness['drive_session_start']) / 60)
-    active_codes = [f['code'] for f in fault_codes if f.get('status', 'active') == 'active']
+    active_codes = [f['code'] for f in fault_codes if f.get('status', 'active') in ('active', 'stored')]
     trip = {
         'date':              datetime.now().strftime('%B %d %Y'),
         'time':              datetime.now().strftime('%I:%M %p'),
@@ -5243,7 +5305,7 @@ def calculate_drive_score():
         details.append(f'-8 weak battery ({bat}V)')
 
     # ── Active DTC Codes — up to 3 count (-15 each) ──────────
-    active_dtcs = [f for f in fault_codes if f.get('status', 'active') == 'active']
+    active_dtcs = [f for f in fault_codes if f.get('status', 'active') in ('active', 'stored')]
     dtc_penalty = min(3, len(active_dtcs)) * 15
     if dtc_penalty > 0:
         score -= dtc_penalty
@@ -6440,12 +6502,12 @@ def _slack_reply_json(text, blocks=None, ephemeral=True):
         data['blocks'] = blocks
     return jsonify(data)
 
-def _slack_deferred_ask(response_url, question):
+def _slack_deferred_ask(response_url, question, owner=False):
     """Runs ask_archer() off the request thread and posts to response_url —
     same reason as Discord's deferred /ask: ask_archer can fall through to
     local Ollama (measured 7-18s, see archer.py:1974), which blows past
     Slack's own short initial-response window."""
-    answer = ask_archer(question)
+    answer = ask_archer(question, owner=owner)
     try:
         data = json.dumps({'response_type': 'ephemeral', 'text': answer, 'replace_original': True}).encode()
         req = urllib.request.Request(response_url, data=data, headers={'Content-Type': 'application/json'}, method='POST')
@@ -6477,7 +6539,7 @@ def _slack_handle_command(form):
         question = (form.get('text') or '').strip()
         if not question:
             return _slack_reply_json('Ask what?')
-        threading.Thread(target=_slack_deferred_ask, args=(form.get('response_url', ''), question), daemon=True).start()
+        threading.Thread(target=_slack_deferred_ask, args=(form.get('response_url', ''), question, tier == 1), daemon=True).start()
         return _slack_reply_json('Thinking...')
 
     if command == 'parking':
@@ -9379,13 +9441,18 @@ def voice_command_endpoint():
         if tier >= 4:
             return jsonify({'response': 'Read only in valet mode.'}), 403
         response = handle_command(command)
+        has_codes = False
         if response is None:
-            response = ask_archer(command)
+            has_codes = tier == 1 and bool(fault_codes)
+            response = ask_archer(command, owner=tier == 1)
         if response:
             print(f"[YOU — DISPLAY MIC] {command}")
             print(f"[ARCHER] {response}")
             speak(response)
-            last_archer_msg['text'] = response
+            # Every tier's page shows last_archer_msg, so an answer that may
+            # name the owner's trouble codes stays out of it.
+            if not has_codes:
+                last_archer_msg['text'] = response
         return jsonify({'response': response or ''})
     except Exception as e:
         return jsonify({'response': 'Give me a second.'})
@@ -9855,7 +9922,7 @@ def health_endpoint():
     weather_age_s = round(now - wx_last, 0) if wx_last else None
 
     # Active DTC count
-    active_dtc_count = sum(1 for f in fault_codes if f.get('status', 'active') == 'active')
+    active_dtc_count = sum(1 for f in fault_codes if f.get('status', 'active') in ('active', 'stored'))
 
     # Process memory (RSS) in MB — graceful fallback
     try:
@@ -9869,7 +9936,7 @@ def health_endpoint():
 
     # Overall status determination
     issues = get_system_status()
-    if any(f.get('severity') == 'critical' for f in fault_codes if f.get('status') == 'active'):
+    if any(f.get('severity') == 'critical' for f in fault_codes if f.get('status') in ('active', 'stored')):
         overall = 'critical'
     elif issues or active_dtc_count > 0:
         overall = 'degraded'
