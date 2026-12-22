@@ -5253,6 +5253,13 @@ class TestTroubleCodesInAnswer:
                           'light off', 'no faults detected'):
                 assert claim not in page.lower()
 
+    def test_dashboard_can_tell_when_the_truck_is_connected(self):
+        page = open('archer_dashboard.html', encoding='utf-8').read()
+        assert "d.display_mode === 'live'" in page and 'TRUCK NOT CONNECTED' in page
+        assert _authed_client(1).get('/display_data').get_json()['display_mode'] != 'live'
+        with patch.dict(archer.obd2_display, mode='live', connected=True, tier=1):
+            assert _authed_client(1).get('/display_data').get_json()['display_mode'] == 'live'
+
     def test_dashboard_has_no_made_up_scores(self):
         page = open('archer_dashboard.html', encoding='utf-8').read()
         for made_up in ('trn = 96', 'abs = 98', 'bcm = 97', 'tpms = 99', 'nominal', 'ALL SYSTEMS NORMAL'):

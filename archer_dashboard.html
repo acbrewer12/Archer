@@ -1098,7 +1098,11 @@ function computeScores(d, h) {
   eng  = clamp(eng);
   elec = clamp(elec);
 
-  setScore('eng',  eng,  d.coolant != null ? `Coolant ${Math.round(d.coolant)}°F` : 'No sensor data');
+  // 'live' only while the OBD adapter is connected; otherwise these are test
+  // readings. (obd_mode won't do: it says EMULATED even on the real truck.)
+  const connected = d.display_mode === 'live';
+  if (!connected) setScore('eng', null, 'Truck not connected');
+  else setScore('eng',  eng,  d.coolant != null ? `Coolant ${Math.round(d.coolant)}°F` : 'No sensor data');
   // Nothing measures the health of these modules yet, so they get no score, only logged codes.
   for (const [id, module] of [['trn', 'TCU'], ['abs', 'EBCM'], ['bcm', 'BCM'], ['tpms', 'TPMS']]) {
     const count = (d.active_faults || []).filter(f => f.module === module).length;
@@ -1107,6 +1111,13 @@ function computeScores(d, h) {
 
   const overall = Math.round((eng + elec) / 2);
   const numEl = document.getElementById('overall-num');
+  if (!connected) {
+    numEl.textContent = '--';
+    numEl.style.color = 'var(--text-dim)';
+    setText('overall-msg', 'TRUCK NOT CONNECTED');
+    document.getElementById('overall-msg').style.color = 'var(--text-dim)';
+    return;
+  }
   numEl.textContent  = overall + '%';
   numEl.style.color  = overall >= 80 ? 'var(--green2)' : overall >= 60 ? 'var(--yellow)' : 'var(--red)';
   // The average can stay above 80 with hot coolant or a weak battery, so "OK"
@@ -1125,10 +1136,11 @@ function clamp(v) { return Math.max(0, Math.min(100, Math.round(v))); }
 function setScore(id, score, detail) {
   const cls = score >= 80 ? 'good' : score >= 55 ? 'warn' : 'bad';
   const sp  = document.getElementById('sp-' + id);
-  sp.textContent = score + '%';
+  sp.textContent = score == null ? '--' : score + '%';
   sp.className   = 'sys-pct ' + cls;
+  sp.style.color = score == null ? 'var(--text-dim)' : '';
   const hb = document.getElementById('hb-' + id);
-  hb.style.width  = score + '%';
+  hb.style.width  = (score ?? 0) + '%';
   hb.className    = 'hbar-fill ' + cls;
   setText('sd-' + id, detail);
 }
