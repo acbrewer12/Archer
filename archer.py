@@ -2024,7 +2024,7 @@ def get_display_data():
         'stft_b2':      truck_state.get('stft_b2'),
         'ltft_b2':      truck_state.get('ltft_b2'),
         # OBD mode: BEAMNG / EMULATED / REAL_OBD / DISCONNECTED
-        'obd_mode': 'BEAMNG' if beamng_state.get('connected') else ('EMULATED' if USE_EMULATOR else 'REAL_OBD') if truck_state['rpm'] > 0 else 'DISCONNECTED',
+        'obd_mode': 'BEAMNG' if beamng_state.get('connected') else 'REAL_OBD' if obd2_display['connected'] and obd2_display['mode'] == 'live' else ('EMULATED' if USE_EMULATOR else 'REAL_OBD') if truck_state['rpm'] > 0 else 'DISCONNECTED',
         # Vehicle identity — null until truck is purchased
         'vehicle_make':  vehicle_config.get('make'),
         'vehicle_model': vehicle_config.get('model'),

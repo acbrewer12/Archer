@@ -5260,6 +5260,13 @@ class TestTroubleCodesInAnswer:
         with patch.dict(archer.obd2_display, mode='live', connected=True, tier=1):
             assert _authed_client(1).get('/display_data').get_json()['display_mode'] == 'live'
 
+    @pytest.mark.parametrize('rpm', [0, 750])   # engine off is still connected
+    def test_obd_mode_is_real_only_while_the_truck_is_connected(self, rpm):
+        with patch.dict(archer.truck_state, rpm=rpm), patch.dict(archer.beamng_state, connected=False):
+            assert archer.get_display_data()['obd_mode'] == ('EMULATED' if rpm else 'DISCONNECTED')
+            with patch.dict(archer.obd2_display, mode='live', connected=True):
+                assert archer.get_display_data()['obd_mode'] == 'REAL_OBD'
+
     def test_dashboard_has_no_made_up_scores(self):
         page = open('archer_dashboard.html', encoding='utf-8').read()
         for made_up in ('trn = 96', 'abs = 98', 'bcm = 97', 'tpms = 99', 'nominal', 'ALL SYSTEMS NORMAL'):

@@ -1003,7 +1003,7 @@ function applyDisplay(d) {
   const sysInfo = document.getElementById('sys-info');
   if (sysInfo) {
     sysInfo.innerHTML = [
-      ['OBD MODE',   d.obd_mode || '--'],
+      ['OBD MODE',   d.obd_mode === 'REAL_OBD' ? 'LIVE' : d.obd_mode || '--'],
       ['VEHICLE',    d.vehicle_name || '--'],
       ['BUILD PHASE',d.build_phase != null ? 'Phase ' + d.build_phase : '--'],
       ['EST HP',     d.est_hp ? d.est_hp + ' HP' : '--'],
@@ -1098,8 +1098,7 @@ function computeScores(d, h) {
   eng  = clamp(eng);
   elec = clamp(elec);
 
-  // 'live' only while the OBD adapter is connected; otherwise these are test
-  // readings. (obd_mode won't do: it says EMULATED even on the real truck.)
+  // 'live' only while the OBD adapter is connected; otherwise these are test readings.
   const connected = d.display_mode === 'live';
   if (!connected) setScore('eng', null, 'Truck not connected');
   else setScore('eng',  eng,  d.coolant != null ? `Coolant ${Math.round(d.coolant)}°F` : 'No sensor data');
