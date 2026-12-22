@@ -8355,7 +8355,7 @@ canvas.graph { width:100%; border-radius:2px; }
       </div>
     </div>
     <div style="font-size:8px;color:#555;letter-spacing:2px;margin-bottom:4px">FAULT CODES</div>
-    <div id="b-faults" style="font-size:10px;color:#00cc44;padding:4px 0">No active codes</div>
+    <div id="b-faults" style="font-size:10px;color:#888;padding:4px 0">Codes not read yet</div>
     <div style="font-size:8px;color:#555;letter-spacing:2px;margin:6px 0 4px">BUILD TIMELINE</div>
     <div style="background:#0d0d0d;border-radius:4px;padding:8px">
       <div style="display:flex;justify-content:space-between;font-size:8px;color:#555;margin-bottom:4px">
@@ -8873,7 +8873,7 @@ function updateDisplay(d) {
     const bOdo = document.getElementById('b-odo');
     if (bOdo) bOdo.textContent = (d.odometer || 0).toLocaleString() + ' mi';
     const bFaults = document.getElementById('b-faults');
-    if (bFaults) { bFaults.textContent = d.fault_count > 0 ? d.fault_count + ' ACTIVE CODE(S)' : 'No active codes'; bFaults.style.color = d.fault_count > 0 ? '#cc0000' : '#00cc44'; }
+    if (bFaults) { bFaults.textContent = d.fault_count > 0 ? d.fault_count + ' ACTIVE CODE(S)' : 'Codes not read yet'; bFaults.style.color = d.fault_count > 0 ? '#cc0000' : '#888'; }
     const bCond = document.getElementById('b-conditions');
     if (bCond) bCond.textContent = (d.weather || '--') + ' — ' + (d.road || 'no road loaded');
     // Progress bar — year 1-5

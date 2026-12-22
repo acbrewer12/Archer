@@ -1408,7 +1408,7 @@ function renderTruck(settled) {
   const faults = Array.isArray(d.active_faults) ? d.active_faults : [];
   $('fault-count').textContent = faults.length ? `${faults.length} active` : '';
   const fl = $('faults'); fl.textContent = '';
-  if (!faults.length) { const p = document.createElement('p'); p.className = 'empty'; p.textContent = 'No fault codes.'; fl.appendChild(p); }
+  if (!faults.length) { const p = document.createElement('p'); p.className = 'empty'; p.textContent = 'Codes not read yet.'; fl.appendChild(p); }
   for (const f of faults) {
     const row = document.createElement('div'); row.className = 'list-row';
     const main = document.createElement('div'); main.className = 'main';
@@ -1446,7 +1446,7 @@ function renderTruck(settled) {
   }
 
   const fc = faults.length, odo = num(d.odometer) > 0 ? num(d.odometer) : null;
-  $('truck-sub').textContent = `${fc ? fc + ' fault code' + (fc === 1 ? '' : 's') : 'No fault codes'}` +
+  $('truck-sub').textContent = `${fc ? fc + ' fault code' + (fc === 1 ? '' : 's') : 'Codes not read yet'}` +
     (down ? `, ${down} module${down === 1 ? '' : 's'} not answering` : '') +
     (odo != null ? ` · ${Math.round(odo).toLocaleString()} mi on the odometer` : '');
 }

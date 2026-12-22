@@ -753,7 +753,7 @@ html, body {
 <!-- DIAGNOSTICS PANEL -->
 <div class="tab-panel" id="panel-diagnostics" style="display:none;padding:16px;max-width:900px;margin:0 auto">
   <div style="font-size:9px;color:var(--text-dim);letter-spacing:3px;margin-bottom:12px">ACTIVE FAULT CODES</div>
-  <div id="diag-faults" style="font-family:monospace;font-size:13px;color:var(--text)">No fault codes detected</div>
+  <div id="diag-faults" style="font-family:monospace;font-size:13px;color:var(--text)">Codes not read yet</div>
   <div style="font-size:9px;color:var(--text-dim);letter-spacing:3px;margin-top:20px;margin-bottom:8px">MODULE STATUS</div>
   <div id="diag-modules" style="font-family:monospace;font-size:11px;color:var(--text-dim)">Waiting for data</div>
 </div>
@@ -986,7 +986,7 @@ function applyDisplay(d) {
     const faults = d.active_faults || [];
     diagFaults.innerHTML = faults.length
       ? faults.map(f => `<div style="padding:6px 0;border-bottom:1px solid var(--border)">${f}</div>`).join('')
-      : '<span style="color:var(--green)">● NO ACTIVE FAULT CODES</span>';
+      : '<span style="color:var(--text-dim)">CODES NOT READ YET</span>';
   }
   const diagMods = document.getElementById('diag-modules');
   if (diagMods && d.module_states) {
@@ -1005,7 +1005,7 @@ function applyDisplay(d) {
       ['EST HP',     d.est_hp ? d.est_hp + ' HP' : '--'],
       ['ETHANOL',    d.ethanol != null ? d.ethanol + '%' : '--'],
       ['DRIVE SCORE',d.drive_score != null ? d.drive_score + '/100' : '--'],
-      ['FAULTS',     (d.fault_count || 0) + ' active'],
+      ['FAULTS',     d.fault_count ? d.fault_count + ' active' : 'not read yet'],
     ].map(([l,v]) => `<div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border)"><span style="color:var(--text-dim)">${l}</span><span>${v}</span></div>`).join('');
   }
 
