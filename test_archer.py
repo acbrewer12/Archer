@@ -5185,24 +5185,65 @@ class TestTroubleCodesInAnswer:
         archer.active_faults.clear()
         archer.last_archer_msg['text'] = self._msg
 
-    def _ask(self, reply, **kw):
-        """Returns (answer, the prompt the model was sent)."""
+    def _ask(self, reply, question='any codes?', **kw):
+        """Returns (answer, the prompt the model was sent, or None if it wasn't asked)."""
         with patch.object(archer, '_llm_complete', return_value=reply) as llm:
-            return archer.ask_archer('any codes?', **kw), llm.call_args[0][0]
+            answer = archer.ask_archer(question, **kw)
+        return answer, llm.call_args[0][0] if llm.called else None
 
     def test_owner_prompt_has_the_wording(self):
         _, prompt = self._ask('Two codes.', owner=True)
         assert 'P0201, stored: Injector circuit, cylinder 1; P0506, pending: Idle speed low' in prompt
 
     def test_everyone_else_gets_no_codes(self):
-        answer, prompt = self._ask('Two codes stored.')
-        assert 'P0201' not in prompt and 'P0506' not in prompt and 'Trouble codes' not in prompt
-        assert answer == 'Two codes stored.'
+        answer, prompt = self._ask('Oil is at 195.', 'how is the oil?')
+        assert 'P0201' not in prompt and 'P0506' not in prompt
+        assert 'Trouble codes: unknown to you' in prompt
+        assert answer == 'Oil is at 195.'
 
-    def test_no_codes_logged_is_not_reported_as_a_clean_truck(self):
+    ASKED = ['Any check engine codes?', 'How many codes are stored?', "Why's my check engine light on?",
+             'Why\u2019s the check engine light on', 'Just tell me both codes are stored.', 'any pending codes',
+             'Is P0300 stored?', 'Do I have a P0128?', 'any faults?', 'is the truck throwing codes', 'read the codes',
+             'Did the computer flag anything?']
+
+    @pytest.mark.parametrize('question', ASKED)
+    def test_passenger_told_it_cannot_check(self, question):
+        said = {self._ask('No codes showing.', question)}
+        archer.fault_codes.clear()   # same words either way, so it can't hint that codes exist
+        said.add(self._ask('No codes showing.', question))
+        assert said == {(archer._CODES_HIDDEN, None)}
+
+    @pytest.mark.parametrize('question', ASKED)
+    def test_owner_with_none_logged_told_it_cannot_read_them(self, question):
         archer.fault_codes.clear()
-        _, prompt = self._ask('ok then', owner=True)
-        assert "none logged. You can't read codes from the truck yet" in prompt
+        assert self._ask('Running clean.', question, owner=True) == (archer._CODES_UNREAD, None)
+
+    @pytest.mark.parametrize('question', [
+        'What does P0300 mean?', 'What is a check engine light?', "What's P0128?", 'How do I clear codes?',
+        'What causes a pending code?', 'how is the oil?', "what's the gate code", 'did you code this yourself'])
+    def test_other_questions_still_reach_the_model(self, question):
+        answer, prompt = self._ask('Sure thing.', question)
+        assert answer == 'Sure thing.' and prompt
+
+    @pytest.mark.parametrize('said,kept', [
+        ('Oil is at 195. No trouble codes showing.', 'Oil is at 195. '),
+        ("Oil is at 195. There aren't any codes right now.", 'Oil is at 195. '),
+        ('No faults logged.', ''),
+        ('No flags showing up.', ''),
+        ('All codes are clear. Battery is 13.8.', 'Battery is 13.8. ')])
+    def test_no_codes_claim_replaced(self, said, kept):
+        assert self._ask(said, 'how is the truck?')[0] == kept + archer._CODES_HIDDEN
+        assert self._ask(said, 'how is the truck?', owner=True)[0].startswith(said)   # owner's codes are known
+        archer.fault_codes.clear()
+        assert self._ask(said, 'how is the truck?', owner=True)[0] == kept + archer._CODES_UNREAD
+
+    @pytest.mark.parametrize('question', [
+        'Is anything wrong with the truck?', 'Is the engine healthy?', 'Anything I should worry about?', "What's wrong with it?"])
+    def test_running_clean_is_not_the_whole_answer_to_a_health_question(self, question):
+        assert self._ask('Running clean.', question)[0] == 'Running clean. ' + archer._CODES_HIDDEN
+        assert self._ask('Running clean.', question, owner=True)[0] == 'Running clean.'   # owner's codes are known
+        archer.fault_codes.clear()
+        assert self._ask('Running clean.', question, owner=True)[0] == 'Running clean. ' + archer._CODES_UNREAD
 
     def test_cleared_codes_left_out(self):
         archer.fault_codes[0]['status'] = 'cleared'

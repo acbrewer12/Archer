@@ -2047,13 +2047,45 @@ _DTC_NEGATED   = _dtc_re.compile(r"(?:\bnot|n't|\bnever|\bnone|\bno|\bnothing|\b
 _DTC_SEGMENT   = _dtc_re.compile(r'(?:\b(?:stored|pending)\b(?:\s+(?:trouble\s+)?(?:codes?|one))?'
                                  r'(?:\s+(?:is|are|a|for))?[\s:,]*)?' + _DTC)
 
+# Codes only get logged by hand today, so an empty list doesn't mean a clean truck.
+_CODES_UNREAD  = "I can't read codes from the truck yet, so I can't say if there are any."
+_CODES_HIDDEN  = "I can't check trouble codes here, so I can't say if there are any."
+_CODES_ASKED   = _dtc_re.compile(
+    r"\bcheck[- ]engine\b|\bengine light\b|\bcel\b|\bdtcs?\b|\bfaults\b"
+    r"|\b(?:trouble|fault|error|engine|stored|pending|active|logged)\s+codes?\b"
+    r"|\b(?:any|many|what|which|the|those|both|no|see|read|check|got|have|throwing|pull|scan)\s+codes\b"
+    r"|\bcodes?\b[^.!?]{0,25}\b(?:stored|pending|active|logged|showing|thrown)\b"
+    r"|" + _DTC + r"[^.!?]{0,25}\b(?:stored|pending|active|logged|showing|set)\b"
+    r"|\b(?:have|got|get|getting|throwing|showing|see)\b[^.!?]{0,15}" + _DTC +
+    r"|\b(?:computer|ecu)\b[^.!?]{0,15}\b(?:flag|throw|report)")
+# "Running clean" alone sounds like a clean code check to someone asking this.
+_HEALTH_ASKED  = _dtc_re.compile(r"\b(?:anything|something|what(?:'s| is))\s+(?:is\s+)?wrong\b|\bhealth(?:y)?\b"
+                                 r"|\b(?:worry|worried|concerned)\s+about\b|\bdiagnos")
+# "What does P0300 mean?" is general knowledge, not a question about this truck.
+_CODES_GENERAL = _dtc_re.compile(r"\bmeans?\b|\bcauses?\b|\bhow (?:do|can|would) (?:i|you|we)\b|\bhow to\b"
+                                 r"|\bwhat(?:'s| is| are)\s+(?:an?\b|dtcs?\b|" + _DTC + r")")
+_CODES_NONE    = _dtc_re.compile(r"(?<!if there are )(?<!if there's )\b(?:no|zero|any|without|free of|clear of)\s+(?:\w+\s+){0,3}?"
+                                 r"(?:codes|faults|flags|alerts|(?:trouble|fault|error|engine) code|check engine light)\b"
+                                 r"|\bcodes\b[^.!?]{0,12}\b(?:clear|clean)\b")
+
 def codes_for_prompt():
     """Ready-to-say wording for each logged code, e.g. 'P0506, pending: Idle speed low'."""
-    said = [f"{f['code']}, {f.get('status', 'active')}: {f['desc']}" for f in fault_codes
-            if f.get('status', 'active') in ('active', 'stored', 'pending')]
-    # Codes only get here by hand today, so an empty list doesn't mean a clean truck.
-    return '; '.join(said) or ("none logged. You can't read codes from the truck yet, so say that "
-                               "instead of saying there are none")
+    return '; '.join(f"{f['code']}, {f.get('status', 'active')}: {f['desc']}" for f in fault_codes
+                     if f.get('status', 'active') in ('active', 'stored', 'pending'))
+
+def asks_about_codes(question):
+    """True for 'any codes?', False for 'what does P0300 mean?'."""
+    q = question.lower().replace('\u2019', "'")
+    return bool(_CODES_ASKED.search(q)) and not _CODES_GENERAL.search(q)
+
+def drop_no_codes_claim(question, answer, truth):
+    """Swap any 'no codes showing' sentence for what Archer really knows, and
+    add it when the question was about the truck's health."""
+    parts = _dtc_re.split(r'(?<=[.!?;])\s+|\n+', answer)
+    kept  = [s for s in parts if not _CODES_NONE.search(s.lower().replace('\u2019', "'"))]
+    if len(kept) == len(parts) and not _HEALTH_ASKED.search(question.lower().replace('\u2019', "'")):
+        return answer
+    return ' '.join(kept + [truth])
 
 def check_code_status(answer):
     """Add 'P0506 is pending, not stored.' for each code whose status the answer got wrong."""
@@ -2094,6 +2126,12 @@ def check_code_status(answer):
 
 def ask_archer(user_input, owner=False):
     """owner=True only when the caller has verified Tier 1: it adds the trouble codes."""
+    codes   = codes_for_prompt() if owner else ''
+    unknown = _CODES_UNREAD if owner else _CODES_HIDDEN
+    # Told it can't see codes, the model still said "No codes showing", so
+    # this question never reaches it when it has none to go on.
+    if not codes and asks_about_codes(user_input):
+        return unknown
     mood     = get_mood()
     throttle = awareness['throttle_state']
     warnings = awareness['warnings_active']
@@ -2156,8 +2194,7 @@ Truck data right now:
 - Weather: {weather['temp']}F — {weather['condition']}{warning_context}{session_context}{pb_context}{road_context}{music_context}
 - Current driver: {driver_profiles[current_profile]['name']} — Tier {driver_profiles[current_profile]['tier']}
 """
-    if owner:
-        context += f"- Trouble codes: {codes_for_prompt()}\n"
+    context += f"- Trouble codes: {codes or 'unknown to you. Never say there are none'}\n"
     caps = get_build_caps()
     phase = get_build_phase()
     build_ctx = f"\nVehicle: {get_vehicle_name()}"
@@ -2186,8 +2223,7 @@ Truck data right now:
         response = response.strip('"').strip("'").strip()
         if len(response) > 200:
             response = response[:200].rsplit(' ', 1)[0] + '.'
-        if owner:
-            response = check_code_status(response)
+        response = check_code_status(response) if codes else drop_no_codes_claim(user_input, response, unknown)
 
     return response if response and len(response) > 2 else "Yeah."
 
