@@ -9243,7 +9243,18 @@ def voice_command_endpoint():
             return jsonify({'response': 'Not authorized.'}), 403
         if tier >= 4:
             return jsonify({'response': 'Read only in valet mode.'}), 403
+        # Owner only: answers from MCP servers can be private (school data), so
+        # they go back to the caller alone, never to speak() (/audio_stream) or
+        # last_archer_msg (/display_data), which other tiers and fans can read.
+        if tier == 1:
+            private = _mcp_tools.confirm(command)
+            if private is not None:
+                return jsonify({'response': private})
         response = handle_command(command)
+        if response is None and tier == 1:
+            private = _mcp_tools.ask(command)
+            if private is not None:
+                return jsonify({'response': private})
         if response is None:
             response = ask_archer(command)
         if response:
@@ -9258,6 +9269,7 @@ def voice_command_endpoint():
 
 # ── FCM DEVICE TOKEN ─────────────────────────────────────────────────────────
 import fcm_push as _fcm_push
+import mcp_tools as _mcp_tools
 
 @display_app.route('/fcm_token', methods=['POST'])
 @_limiter.limit('10 per minute')
