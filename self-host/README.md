@@ -82,6 +82,35 @@ journalctl -u archer -f
 
 **6. Everyone signs in at the same URL.** Once steps 1-4 are done, every family member visits the same `<tailscale-ip>:8080` address and archer.py routes each of them to their own tier's dashboard automatically based on their registered device/JWT — no separate per-tier URLs to hand out.
 
+## MCP servers (optional)
+
+Archer can use MCP servers to answer the owner's questions, such as School Tracker's
+("what's due tomorrow?"). Only Tier 1 can use them, from the dashboard or app. Slack, Discord,
+the in-cab mic and the fan page can't.
+
+1. `sudo -u archer /usr/bin/python3 -m pip install --user --break-system-packages "mcp>=2"`
+   (needs Python 3.11 or newer; Archer runs without it, just without MCP)
+2. Create `/etc/archer/mcp.json`. A question goes to a server only if it has one of its keywords:
+```
+{
+  "mcpServers": {
+    "school-tracker": {
+      "command": "node",
+      "args": ["/opt/college-tracker/mcp/server.mjs"],
+      "env": {"SCHOOL_TRACKER_KEY_FILE": "/etc/archer/school-tracker.key"},
+      "keywords": ["school", "class", "classes", "assignment", "assignments", "homework", "due",
+                   "grade", "grades", "gpa", "exam", "final", "absent", "absence", "attendance",
+                   "semester", "essay", "quiz", "test"]
+    }
+  }
+}
+```
+3. Protect both files like archer.env: `sudo chown root:archer` and `sudo chmod 640`. Never
+   commit them; this repo is public.
+
+Questions that match, and what the tools return, are sent to Groq (or Gemini if Groq fails).
+Archer asks for a yes before it deletes anything.
+
 ## Discord bot setup (legacy — superseded by Slack below, code left in place)
 
 Ported to Slack per a stated preference for a more professional platform —
